@@ -1292,6 +1292,7 @@ void TVPInitializeStartupScript()
 // tTJSNC_Scripts
 //---------------------------------------------------------------------------
 #include <vector>
+#include "ScriptsForeach.h"
 //----------------------------------------------------------------------
 // Scripts.getObjectKeys / getObjectCount / foreach  (meniru plugin scriptsEx)
 namespace {
@@ -1327,35 +1328,6 @@ public:
 	{
 		Count++;
 		if(result) *result = (tjs_int)1;
-		return TJS_S_OK;
-	}
-};
-// func(name, value, extra...) dipanggil untuk tiap member
-class tScriptsExForeach : public tTJSDispatch
-{
-	tTJSVariantClosure Func;
-	tjs_int ExtraNum;
-	tTJSVariant **Extra;
-public:
-	tScriptsExForeach(tTJSVariantClosure f, tjs_int n, tTJSVariant **e)
-		: Func(f), ExtraNum(n), Extra(e) {}
-	tjs_error TJS_INTF_METHOD FuncCall(tjs_uint32 flag,
-		const tjs_char *membername, tjs_uint32 *hint,
-		tTJSVariant *result, tjs_int numparams,
-		tTJSVariant **param, iTJSDispatch2 *objthis)
-	{
-		if(numparams >= 3)
-		{
-			std::vector<tTJSVariant> store(2 + ExtraNum);
-			std::vector<tTJSVariant*> args(2 + ExtraNum);
-			store[0] = *param[0]; // nama
-			store[1] = *param[2]; // nilai
-			for(tjs_int i = 0; i < ExtraNum; i++) store[2 + i] = *Extra[i];
-			for(tjs_int i = 0; i < 2 + ExtraNum; i++) args[i] = &store[i];
-			tTJSVariant res;
-			Func.FuncCall(0, NULL, NULL, &res, 2 + ExtraNum, &args[0], NULL);
-		}
-		if(result) *result = (tjs_int)1; // selalu lanjut
 		return TJS_S_OK;
 	}
 };
@@ -1622,16 +1594,9 @@ TJS_END_NATIVE_STATIC_METHOD_DECL(/*func. name*/getObjectCount)
 //----------------------------------------------------------------------
 TJS_BEGIN_NATIVE_METHOD_DECL(/*func. name*/foreach)
 {
-	if(numparams < 2) return TJS_E_BADPARAMCOUNT;
-	if(param[0]->Type() != tvtObject || param[1]->Type() != tvtObject)
-		return TJS_E_INVALIDPARAM;
-	iTJSDispatch2 *dsp = param[0]->AsObjectNoAddRef();
-	if(!dsp) return TJS_E_INVALIDPARAM;
-	tScriptsExForeach fe(param[1]->AsObjectClosureNoAddRef(), numparams - 2, param + 2);
-	tTJSVariantClosure clo(&fe, NULL);
-	dsp->EnumMembers(TJS_IGNOREPROP, &clo, dsp);
-	if(result) result->Clear();
-	return TJS_S_OK;
+	// Perilaku setia scriptsEx: Array per elemen, callback tak terikat memakai `this` pemanggil, berhenti bila
+	// callback mengembalikan non-void. Lihat ScriptsForeach.h.
+	return TVPScriptsForeachImpl::Foreach(result, numparams, param, objthis);
 }
 TJS_END_NATIVE_STATIC_METHOD_DECL(/*func. name*/foreach)
 //----------------------------------------------------------------------
