@@ -147,6 +147,12 @@ bool TVPAcceptSaveAsBMP( void* formatdata, const ttstr & type, class iTJSDispatc
 // Graphics Format Management
 //---------------------------------------------------------------------------
 
+// pemuat .pbd (LoadPBD.cpp): komposit layer gambar statis, cadangan untuk animasi motion
+void TVPLoadPBD(void* formatdata, void *callbackdata, tTVPGraphicSizeCallback sizecallback,
+	tTVPGraphicScanLineCallback scanlinecallback, tTVPMetaInfoPushCallback metainfopushcallback,
+	tTJSBinaryStream *src, tjs_int32 keyidx, tTVPGraphicLoadMode mode);
+void TVPLoadHeaderPBD(void* formatdata, tTJSBinaryStream *src, iTJSDispatch2 **dic);
+
 class tTVPGraphicType
 {
 public:
@@ -164,6 +170,8 @@ public:
 		// 	TJS_W(".jxr"), TVPLoadGraphicRouter, TVPLoadHeaderRouter, TVPSaveAsJXR, TVPAcceptSaveAsJXR, NULL));
 		// Handlers.push_back(tTVPGraphicHandlerType(
 		// 	TJS_W(".bpg"), TVPLoadGraphicRouter, TVPLoadHeaderRouter, nullptr, nullptr, NULL));
+		Handlers.push_back(tTVPGraphicHandlerType(
+			TJS_W(".pbd"), TVPLoadPBD, TVPLoadHeaderPBD, nullptr, nullptr, NULL));
 		Handlers.push_back(tTVPGraphicHandlerType(
 			TJS_W(".webp"), TVPLoadGraphicRouter, TVPLoadHeaderRouter, nullptr, nullptr, NULL));
 		Handlers.push_back(tTVPGraphicHandlerType(
