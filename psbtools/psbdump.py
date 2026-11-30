@@ -47,7 +47,7 @@ def main():
     for ic in icons(root):
         res = ic['pixel']; seen.add(id(res))
         if ic['compress'] == 'RL' and Image:
-            im = Image.frombytes('RGBA', (ic['width'], ic['height']), rl_decode(res.data()))
+            im = Image.frombytes('RGBA', (ic['width'], ic['height']), rl_decode(res.data()), 'raw', 'BGRA')
             im.save(os.path.join(a.out, 'icon_%03d_%dx%d.png' % (n, ic['width'], ic['height']))); n += 1
     for path, v in walk(root):
         if isinstance(v, Res) and id(v) not in seen:

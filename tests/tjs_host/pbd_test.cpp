@@ -14,6 +14,7 @@ static int ch(uint32_t c, int sh) { return (c >> sh) & 255; }
 int main(int argc, char **argv) {
 	std::ifstream f(argv[1], std::ios::binary);
 	std::vector<uint8_t> d((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+	if (d.size() < 16) { printf("GAGAL: berkas uji tidak ditemukan/terlalu kecil: %s\n(salin title_bg0_logo.pbd ke tests/tjs_host/ atau beri jalurnya sebagai argumen)\n", argv[1]); return 2; }
 	int W, H; std::vector<pbd::Layer> L; std::string err;
 	CHECK(pbd::parse(d.data(), d.size(), W, H, L, err), "parse title_bg0_logo.pbd");
 	CHECK(W == 1920 && H == 1080, "kanvas 1920x1080");
