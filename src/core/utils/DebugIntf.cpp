@@ -24,6 +24,13 @@
 
 #include "Application.h"
 #include "SystemControl.h"
+#include "LogFileUtil.h"
+#include <vector>
+#include <string>
+#ifdef __ANDROID__
+#include <android/log.h>
+#endif
+extern ttstr TVPGetDataPath();   // direktori tulis aplikasi (MainScene.cpp); dipakai sebagai lokasi log cadangan
 //---------------------------------------------------------------------------
 // global variables
 //---------------------------------------------------------------------------
@@ -43,7 +50,7 @@ static tjs_uint TVPLogMaxLines = 2048;
 bool TVPAutoLogToFileOnError = true;
 bool TVPAutoClearLogOnError = false;
 bool TVPLoggingToFile = false;
-static tjs_uint TVPLogToFileRollBack = 100;
+static tjs_uint TVPLogToFileRollBack = 500;   // S18: lebih banyak baris awal ikut ditulis saat log berkas dimulai
 static ttstr *TVPImportantLogs = NULL;
 static ttstr TVPLogLocation;
 ttstr TVPNativeLogLocation;
@@ -238,9 +245,10 @@ class tTVPLogStreamHolder
 	FILE * Stream;
 	bool Alive;
 	bool OpenFailed;
+	time_t RetryAt;                 // S18: setelah gagal, coba lagi paling cepat pada waktu ini (bukan "selamanya gagal")
 
 public:
-	tTVPLogStreamHolder() { Stream = NULL; Alive = true; OpenFailed = false; }
+	tTVPLogStreamHolder() { Stream = NULL; Alive = true; OpenFailed = false; RetryAt = 0; }
 	~tTVPLogStreamHolder() { if(Stream) fclose(Stream); Alive = false; }
 
 private:
@@ -250,13 +258,18 @@ public:
 	void Clear(); // clear log stream
 	void Log(const ttstr & text); // log given text
 
-	void Reopen() { if(Stream) fclose(Stream); Stream = NULL; Alive = false; OpenFailed = false; } // reopen log stream
+	void Reopen() { if(Stream) fclose(Stream); Stream = NULL; Alive = false; OpenFailed = false; RetryAt = 0; } // reopen log stream
 
 } static TVPLogStreamHolder;
 //---------------------------------------------------------------------------
 void tTVPLogStreamHolder::Open(const tjs_nchar *mode)
 {
-	if(OpenFailed) return; // no more try
+	// S18: kegagalan tidak lagi permanen; coba lagi tiap 5 detik. Lokasi cadangan: direktori tulis aplikasi.
+	if(OpenFailed)
+	{
+		if(time(NULL) < RetryAt) return;
+		OpenFailed = false;
+	}
 
 	try
 	{
@@ -264,16 +277,22 @@ void tTVPLogStreamHolder::Open(const tjs_nchar *mode)
 		if(TVPLogLocation.GetLen() == 0)
 		{
 			Stream = NULL;
-			OpenFailed = true;
+			OpenFailed = true; RetryAt = time(NULL) + 5;
 		}
 		else
 		{
-			// no log location specified
 			filename = TVPNativeLogLocation + TJS_W("/krkr.console.log");
 			TVPEnsureDataPathDirectory();
-			std::string _filename = filename.AsNarrowStdString();
-			Stream = fopen(_filename.c_str(), mode);
-			if(!Stream) OpenFailed = true;
+			std::vector<std::string> cands;
+			cands.push_back(filename.AsNarrowStdString());
+#ifdef __ANDROID__
+			cands.push_back("/storage/emulated/0/krkr2_console.log");   // cadangan yang bisa dibaca pengguna (mis. dari Termux)
+#endif
+			try { cands.push_back((TVPGetDataPath() + TJS_W("/krkr.console.log")).AsNarrowStdString()); } catch(...) {}   // cadangan privat aplikasi
+			int used = -1;
+			Stream = tvplog::openLog(cands, (const char*)mode, 8LL * 1024 * 1024, &used);   // "ab": rotasi ke .old di atas 8 MB
+			if(!Stream) { OpenFailed = true; RetryAt = time(NULL) + 5; }
+			else if(used > 0) filename = ttstr(cands[used].c_str());
 		}
 
 		if(Stream)
@@ -293,23 +312,14 @@ void tTVPLogStreamHolder::Open(const tjs_nchar *mode)
 #endif
 			Log(separator);
 
-
-			static tjs_char timebuf[80];
-
-			tm *struct_tm;
-			time_t timer;
-			timer = time(&timer);
-
-			struct_tm = localtime(&timer);
-			TJS_strftime(timebuf, 79, TJS_W("%#c"), struct_tm);
-
-			Log(ttstr(TJS_W("Logging to ")) + ttstr(filename) + TJS_W(" started on ") + timebuf);
-
+			// S18: waktu terbaca ("%#c" menghasilkan teks kosong di Android) + penanda build agar jelas APK mana yang berjalan
+			Log(ttstr(TJS_W("Logging to ")) + ttstr(filename) + TJS_W(" started on ") + ttstr(tvplog::timestamp().c_str()));
+			Log(ttstr(TJS_W("[k2build] ")) + ttstr(TVP_LOG_BUILD_TAG) + TJS_W(" | dikompilasi ") + ttstr(__DATE__ " " __TIME__));
 		}
 	}
 	catch(...)
 	{
-		OpenFailed = true;
+		OpenFailed = true; RetryAt = time(NULL) + 5;
 	}
 }
 //---------------------------------------------------------------------------
@@ -317,6 +327,7 @@ void tTVPLogStreamHolder::Clear()
 {
 	// clear log text
 	if(Stream) fclose(Stream);
+	Stream = NULL;   // S18: jangan biarkan menggantung bila Open() ditunda
 
 	Open(TJS_N("wb"));
 }
@@ -332,9 +343,10 @@ void tTVPLogStreamHolder::Log(const ttstr & text)
 			size_t len = text.GetLen() * sizeof(tjs_char);
 			if(len != fwrite(text.c_str(), 1, len, Stream))
 			{
-				// cannot write
+				// cannot write -- S18: nolkan pointer (sebelumnya menggantung = perilaku tak terdefinisi) dan coba lagi nanti
 				fclose(Stream);
-				OpenFailed = true;
+				Stream = NULL;
+				OpenFailed = true; RetryAt = time(NULL) + 5;
 				return;
 			}
 	#ifdef TJS_TEXT_OUT_CRLF
@@ -357,7 +369,8 @@ void tTVPLogStreamHolder::Log(const ttstr & text)
 		{
 		}
 
-		OpenFailed = true;
+		Stream = NULL;
+		OpenFailed = true; RetryAt = time(NULL) + 5;
 	}
 }
 //---------------------------------------------------------------------------
@@ -431,6 +444,10 @@ void TVPAddLog(const ttstr &line, bool appendtoimportant)
 	Application->PrintConsole( buf, appendtoimportant );
 
 	if(TVPLoggingToFile) TVPLogStreamHolder.Log(buf);
+#ifdef __ANDROID__
+	// S18: cermin ke logcat (tag "krkr2") sebagai jalur kedua bila berkas tidak bisa ditulis
+	__android_log_write(ANDROID_LOG_INFO, "krkr2", tvplog::clipForLogcat(buf.AsNarrowStdString()).c_str());
+#endif
 }
 //---------------------------------------------------------------------------
 void TVPAddLog(const ttstr &line)
@@ -581,9 +598,11 @@ void TVPSetLogLocation(const ttstr &loc)
 
 	// check force logging option
 	tTJSVariant val;
+	bool noFileLog = false;
 	if(TVPGetCommandLine(TJS_W("-forcelog"), &val) )
 	{
 		ttstr str(val);
+		if(str == TJS_W("no")) noFileLog = true;
 		if(str == TJS_W("yes"))
 		{
 			TVPLoggingToFile = false;
@@ -595,6 +614,9 @@ void TVPSetLogLocation(const ttstr &loc)
 			TVPStartLogToFile(true);
 		}
 	}
+	// S18: log ke berkas AKTIF secara bawaan. Sebelumnya hanya dimulai saat terjadi error, sehingga game yang berjalan
+	// tanpa error tidak meninggalkan log sama sekali. Matikan dengan -forcelog=no.
+	if(!noFileLog && !TVPLoggingToFile) TVPStartLogToFile(false);
 	if(TVPGetCommandLine(TJS_W("-logerror"), &val) )
 	{
 		ttstr str(val);
