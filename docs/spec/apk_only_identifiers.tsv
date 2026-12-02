@@ -1,0 +1,1387 @@
+0x014bd688	AlphaMovie	
+0x014bd6da	showNextImage	
+0x014bd6f6	isPlaying	
+0x014bd736	setNextMovieFile	
+0x014bd758	numOfFrame	
+0x014bd77a	nextLoop	
+0x014bd78c	preloadSamples	
+0x014bd7dc	FPSScale	
+0x014bd7ee	FPSRate	
+0x014be356	DrawDeviceD3D	
+0x014be384	clearColor	
+0x014be39a	transState	
+0x014be3be	startTransition	
+0x014be3fc	checkEnable	
+0x014be414	getModule	
+0x014be46c	stretchType	
+0x014be484	bicubicParam	
+0x014be49e	forceRenderTexture	
+0x014be4d8	setPrimarySize	
+0x014be4f6	primaryWidth	
+0x014be510	primaryHeight	
+0x014be52c	setScreenRect	
+0x014be548	screenLeft	
+0x014be55e	screenTop	
+0x014be572	primaryLayers	
+0x014be58e	layerManagerIndex	
+0x014be5b2	getPrimaryLayerBitmap	
+0x014be5de	destLeft	
+0x014be5f0	destTop	
+0x014be600	destWidth	
+0x014be614	destHeight	
+0x014be62a	D3DLayer	
+0x014be63c	DrawPlaneFront	
+0x014be65a	DrawPlaneBack	
+0x014be676	DrawPlaneBoth	
+0x014be692	frontIndex	
+0x014be6a8	backIndex	
+0x014be6bc	drawPlane	
+0x014be6d0	setMatrix	
+0x014be6e4	setMatrixGL	
+0x014be70c	D3DImage	
+0x014be71e	D3DPicture	
+0x014be744	blendMode	
+0x014be758	assignImageRange	
+0x014be77a	clearImageRange	
+0x014be79a	setCoord	fork
+0x014be7d0	D3DEmoteModule	
+0x014be7ee	maskMode	fork
+0x014be800	maskRegionClipping	
+0x014be826	mipMapEnabled	
+0x014be842	alphaOp	
+0x014be852	protectTranslucentTextureColor	
+0x014be890	pixelateDivision	
+0x014be8b2	setMaxTextureSize	
+0x014be8d6	D3DEmotePlayer	
+0x014be8f4	MaskModeStencil	
+0x014be914	MaskModeAlpha	fork
+0x014be930	TimelinePlayFlagParallel	
+0x014be962	TimelinePlayFlagDifference	
+0x014be9c6	smoothing	fork
+0x014be9da	meshDivisionRatio	fork
+0x014be9fe	queing	
+0x014bea0c	hairScale	fork
+0x014bea20	partsScale	fork
+0x014bea36	bustScale	fork
+0x014bea4a	assignState	
+0x014bea62	setRot	fork
+0x014bea70	getRot	
+0x014bea90	getColor	
+0x014beaa2	countVariables	
+0x014beac0	getVariableLabelAt	
+0x014beae6	countVariableFrameAt	
+0x014beb10	getVariableFrameLabelAt	
+0x014beb40	getVariableFrameValueAt	
+0x014beb70	setVariable	fork
+0x014beb88	getVariable	fork
+0x014beba0	startWind	fork
+0x014bebb4	stopWind	
+0x014bebc6	countMainTimelines	fork
+0x014bebec	getMainTimelineLabelAt	fork
+0x014bec1a	countDiffTimelines	fork
+0x014bec40	getDiffTimelineLabelAt	fork
+0x014bec6e	countPlayingTimelines	fork
+0x014bec9a	getPlayingTimelineLabelAt	fork
+0x014becce	getPlayingTimelineFlagsAt	fork
+0x014bed02	isLoopTimeline	
+0x014bed20	getTimelineTotalFrameCount	
+0x014bed56	playTimeline	fork
+0x014bed70	isTimelinePlaying	fork
+0x014bed94	stopTimeline	fork
+0x014bedae	setTimelineBlendRatio	fork
+0x014bedda	getTimelineBlendRatio	fork
+0x014bee06	fadeInTimeline	
+0x014bee24	fadeOutTimeline	fork
+0x014bee44	animating	fork
+0x014bee90	setOuterForce	
+0x014beeac	getOuterForce	
+0x014bef90	drawvisible	
+0x014befa8	drawOpacity	
+0x014bf29e	D3DLayerBase	
+0x014bf2d8	D3DLayerObjectNativeInstance	
+0x014bf6fc	paramMacros	
+0x014bfc24	taglist	
+0x014bfee0	erasepmacro	
+0x014c0128	multiLineTagEnabled	
+0x014c0422	attribNameMacros	
+0x014c0444	eraseamacro	
+0x014c045c	AttribNameMacros	
+0x014c14aa	hatchStyle	
+0x014c14c0	foreColor	
+0x014c14d4	backColor	
+0x014c14e8	wrapMode	
+0x014c1536	centerColor	
+0x014c154e	centerPoint	
+0x014c1566	focusScales	
+0x014c157e	xScale	
+0x014c158c	surroundColors	
+0x014c15aa	point1	
+0x014c15b8	point2	
+0x014c15c6	isAngleScalable	
+0x014c1654	compoundArray	
+0x014c1670	dashCap	
+0x014c1680	dashOffset	
+0x014c1696	dashStyle	
+0x014c16aa	startCap	
+0x014c16bc	endCap	
+0x014c16ca	lineJoin	
+0x014c16dc	miterLimit	
+0x014c1700	middleInset	
+0x014c1750	Equals	
+0x014c17a4	Inflate	
+0x014c17b4	InflatePoint	
+0x014c17ce	IntersectsWith	
+0x014c17ec	IsEmptyArea	
+0x014c1810	OffsetX	
+0x014c1820	OffsetY	
+0x014c1830	SetElements	
+0x014c1848	GetLastStatus	
+0x014c1864	Invert	
+0x014c1872	IsIdentity	
+0x014c1888	IsInvertible	
+0x014c18a2	Multiply	
+0x014c18c0	RotateAt	
+0x014c18d2	Shear	
+0x014c192c	GetHorizontalResolution	
+0x014c198a	GetVerticalResolution	
+0x014c19c8	RotateFlip	
+0x014c19de	familyName	
+0x014c19f4	emSize	
+0x014c1a02	forceSelfPathDraw	
+0x014c1a34	descent	
+0x014c1a44	ascentLeading	
+0x014c1a60	descentLeading	
+0x014c1a7e	lineSpacing	
+0x014c1a96	addBrush	
+0x014c1aa8	addPen	
+0x014c1ab6	startFigure	
+0x014c1ace	closeFigure	
+0x014c1ae6	drawArc	
+0x014c1af6	drawPie	
+0x014c1b06	drawBezier	
+0x014c1b1c	drawBeziers	
+0x014c1b34	drawClosedCurve	
+0x014c1b54	drawClosedCurve2	
+0x014c1b76	drawCurve	
+0x014c1b8a	drawCurve2	
+0x014c1ba0	drawCurve3	
+0x014c1bb6	drawEllipse	
+0x014c1bce	drawLine	
+0x014c1be0	drawLines	
+0x014c1bf4	drawPolygon	
+0x014c1c0c	drawRectangle	
+0x014c1c28	drawRectangles	
+0x014c1c66	GdiPlus	
+0x014c1c76	addPrivateFont	
+0x014c1c94	getFontList	
+0x014c1cac	PointF	
+0x014c1cba	RectF	
+0x014c1cc6	Appearance	
+0x014c1cdc	LayerExDraw	
+0x014c1cf4	updateWhenDraw	
+0x014c1d12	smoothingMode	
+0x014c1d2e	textRenderingHint	
+0x014c1d52	resetViewTransform	
+0x014c1d78	rotateViewTransform	
+0x014c1da0	scaleViewTransform	
+0x014c1dc6	translateViewTransform	
+0x014c1df4	resetTransform	
+0x014c1e12	rotateTransform	
+0x014c1e32	scaleTransform	
+0x014c1e50	translateTransform	
+0x014c1e76	drawPath	
+0x014c1e88	drawPathString	
+0x014c1ea6	drawString	
+0x014c1ebc	measureString	
+0x014c1ed8	measureStringInternal	
+0x014c1f04	drawImage	
+0x014c1f18	drawImageRect	
+0x014c1f34	drawImageStretch	
+0x014c1f56	drawImageAffine	
+0x014c1f84	getRecordImage	
+0x014c1fa2	redrawRecord	
+0x014c1fbc	saveRecord	
+0x014c1fd2	loadRecord	
+0x014c1fe8	saveImage	
+0x014c20fa	blendFactors	
+0x014c2114	blendPositions	
+0x014c2132	blendBellShape	
+0x014c2150	blendTriangularShape	
+0x014c217a	useGammaCorrection	
+0x014c21a0	interpolationColors	
+0x014c21c8	presetColors	
+0x014c48c4	layerExImage	fork
+0x014c48de	colorize	fork
+0x014c48f0	modulate	fork
+0x014c490e	generateWhiteNoise	fork
+0x014c4934	gaussianBlur	fork
+0x014c57b0	PSBValueClass	
+0x014c57e4	PSBFile	
+0x014c636e	TextRenderBase	
+0x014c638c	setOption	
+0x014c63a0	setDefault	
+0x014c63b6	setRenderSize	
+0x014c63d2	resetFont	
+0x014c63e6	resetStyle	
+0x014c6424	onEval	
+0x014c6432	getKeyWait	
+0x014c6448	calcLineOffset	
+0x014c6466	calcShowCount	
+0x014c6482	getCharacters	
+0x014c64b0	timeScale	
+0x014c64c4	fontScale	
+0x014c64d8	defaultFace	
+0x014c64f0	defaultFontSize	
+0x014c6510	defaultBigFontSize	
+0x014c6536	defaultSmallFontSize	
+0x014c6560	defaultLineSize	
+0x014c6580	defaultLineSpacing	
+0x014c65a6	defaultPitch	
+0x014c65c0	defaultAlign	
+0x014c65da	defaultValign	
+0x014c65f6	defaultRubySize	
+0x014c6616	defaultRubyOffset	
+0x014c663a	defaultChColor	
+0x014c6658	defaultShadow	
+0x014c6674	defaultShadowColor	
+0x014c669a	defaultShadowDiff	
+0x014c66be	defaultEdge	
+0x014c66d6	defaultEdgeColor	
+0x014c66f8	defaultBold	
+0x014c6710	defaultItalic	
+0x014c672c	renderOver	
+0x014c6742	renderLines	
+0x014c675a	renderCount	
+0x014c6772	renderDelay	
+0x014c678a	renderLeft	
+0x014c67a0	renderTop	
+0x014c67b4	renderRight	
+0x014c67cc	renderBottom	
+0x014c67e6	renderText	
+0x014c67fc	maxScrollOffset	
+0x014c681c	maxScrollLine	
+0x014c6946	kinsoku_max	
+0x014c695e	word_break	
+0x014c6974	ignore_color	
+0x014c698e	ignore_size	
+0x014c69a6	ignore_delay	
+0x014c69c0	ignore_over	
+0x014c69d8	ignore_overy	
+0x014c69f2	ignore_overx	
+0x014c6a0c	width_time_scale	
+0x014c6a2e	ignore_ruby	
+0x014c6a46	ignore_type	
+0x014c6a5e	ignore_face	
+0x014c6a76	ignore_style	
+0x014c6a9a	bigfontsize	
+0x014c6ab2	smallfontsize	
+0x014c6ace	rubysize	
+0x014c6ae0	rubyoffset	
+0x014c6b1c	shadowdiff	
+0x014c6b3c	edgecolor	
+0x014c6b50	linespacing	
+0x014c6b86	valign	
+0x014c6ba2	onFontChange	
+0x014c6bbc	onGetTextWidth	
+0x014c6bec	shadowColor	
+0x014c6c04	shadowDiff	
+0x014c6c1a	edgeColor	
+0x014c7260	zoomfade	
+0x014c7272	zoom1	
+0x014c727e	zoom2	
+0x014c729c	blurfade	
+0x014c72c0	multiripple	
+0x014c72d8	wavecount	
+0x014c72ec	rwidth	
+0x014c72fa	maxdrift	
+0x014c730c	roundness	
+0x014c7320	delaylast	
+0x014c7346	spin	
+0x014c7350	type1	
+0x014c735c	type2	
+0x014c7388	accel1	
+0x014c7396	accel2	
+0x014c73a4	speed1	
+0x014c73b2	speed2	
+0x014c73cc	bound1	
+0x014c73da	bound2	
+0x014c73e8	rgbfade	
+0x014c73f8	delayR	
+0x014c7406	delayG	
+0x014c7414	delayB	
+0x014c7422	delayA	
+0x014c74f8	StoragesFstat	
+0x014c7526	clearStorageCaches	
+0x014c754c	getLastModifiedFileTime	
+0x014c757c	setLastModifiedFileTime	
+0x014c75ac	exportFile	
+0x014c75c2	deleteFile	
+0x014c75d8	truncateFile	
+0x014c75f2	moveFile	
+0x014c7614	dirlistEx	
+0x014c7628	removeDirectory	
+0x014c7668	changeDirectory	
+0x014c7688	resetFileAttributes	
+0x014c76b0	getFileAttributes	
+0x014c76d4	isExistentDirectory	
+0x014c76fc	copyFile	
+0x014c770e	copyFileNoNormalize	
+0x014c7736	isExistentStorageNoSearchNoNormalize	
+0x014c7780	getDisplayName	
+0x014c779e	getTemporaryName	
+0x014c7dd4	gfxFire	
+0x014c7de4	clearFireSeed	
+0x014c7e00	setFireSeed	
+0x014c7e18	setFireSeedPos	
+0x014c7e36	updateWarpMap	
+0x014c7e52	updateCoolMap	
+0x014c7e6e	applyRed	
+0x014c7e80	applyBlue	
+0x014c7e94	applyWhite	
+0x014c7eaa	applyCustom	
+0x014c7ec2	setCustomColorTable	
+0x014c7eea	isRed	
+0x014c7ef6	isBlue	
+0x014c7f04	isWhite	
+0x014c7f14	cycle	fork
+0x014c7f20	seedLayer	
+0x014c7f34	targetLayer	
+0x014c7f4c	seedX	
+0x014c7f58	seedY	
+0x014c7f64	numOfSeeds	
+0x014c7f7a	randomSeed	
+0x014c7f90	forceH	
+0x014c7f9e	forceV	
+0x014c7fac	boundRangeH	
+0x014c7fc4	boundRangeV	
+0x014c7fdc	scalingCoeff	
+0x014c7ff6	numOfBlurForCoolMap	
+0x014c801e	textureFilterType	
+0x014c8042	coolRange	
+0x014c8056	coolStrength	
+0x014c8070	coolParticleDensityDenominator	
+0x014c80ae	coolParticleDensityNumerator	
+0x014c80e8	edgeSmoothing	
+0x014c8ff2	evalJSON	
+0x014c9004	evalJSONStorage	
+0x014c9024	saveJSON	
+0x014c9036	toJSONString	
+0x014c94e4	BinaryReader	
+0x014c9510	addString	
+0x014c9524	addBytes	
+0x014c953e	addInt8	
+0x014c954e	addInt16	
+0x014c9560	addInt32	
+0x014c9572	addInt64	
+0x014c9584	addFloat	
+0x014c9596	addDouble	
+0x014c95aa	readInt8	
+0x014c95bc	readUInt8	
+0x014c95d0	readInt16	
+0x014c95e4	readUInt16	
+0x014c95fa	readInt32	
+0x014c960e	readUInt32	
+0x014c9624	readInt64	
+0x014c9638	readFloat	
+0x014c964c	readDouble	
+0x014c9662	readString	
+0x014c9678	readBytes	
+0x014c968c	peekInt8	
+0x014c969e	peekUInt8	
+0x014c96b2	peekInt16	
+0x014c96c6	peekUInt16	
+0x014c96dc	peekInt32	
+0x014c96f0	peekUInt32	
+0x014c9706	peekInt64	
+0x014c971a	peekFloat	
+0x014c972e	peekDouble	
+0x014c9744	setTextEncoding	
+0x014c9764	createTextStreamForRead	
+0x014c9794	createTextStreamForWrite	
+0x014c97c6	createBinaryStream	
+0x014c97ec	setArchiveDelimiter	
+0x014c9814	TextReadStream	
+0x014c9832	TextWriteStream	
+0x014c9852	_str_ord	
+0x014c98b2	getThisObject	
+0x014c98ce	hasMember	
+0x014c98e2	regProperty	
+0x014c98fa	funcCall	
+0x014c990c	propGet	fork
+0x014c991c	propSet	fork
+0x014c992c	getCount	fork
+0x014c993e	enumMembers	
+0x014c9956	deleteMember	
+0x014c9996	isInstanceOf	
+0x014c99b0	MEMBERENSURE	
+0x014c99ca	IGNOREPROP	
+0x014c99e0	HIDDENMEMBER	
+0x014c99fa	STATICMEMBER	
+0x014c9a14	ENUM_NO_VALUE	
+0x014c9a30	_oct_from_addr	
+0x014c9a4e	_createBufferAccessor	
+0x014c9f7e	layerExAlpha	fork
+0x014c9f98	turnAlpha	fork
+0x014c9fac	turnAlpha2	fork
+0x014c9fc2	turnAlpha3	fork
+0x014c9fd8	turnOutline	fork
+0x014c9ff0	AlphaColorRect	fork
+0x014ca00e	AlphaDivide	fork
+0x014ca026	AlphaAdd2	fork
+0x014ca03a	BlackForAlpha	fork
+0x014ca06c	ColorAlphaAdd	fork
+0x014ca088	ExtraColorVectorEffectAdd	fork
+0x014ca0bc	WhiteToBlueBlurAdd	fork
+0x014ca0e2	ExMaskRect	fork
+0x014ca0f8	ExMaskRect2	fork
+0x014ca110	LightForAlpha	fork
+0x014ca12c	LuminanceForAlpha	fork
+0x014ca150	LevelMaskRect	fork
+0x014ca16c	LevelMaskRect2	fork
+0x014ca18a	MaskImageRideRect	fork
+0x014ca1ae	MaskImageRideRect2	fork
+0x014ca1d4	MaskImageRideRect3	fork
+0x014ca1fa	MaskImageRideRect4	fork
+0x014ca220	MaskImageRideRect5	fork
+0x014ca246	MaskImageRideRect7	fork
+0x014ca26c	MaskImageRideRect8	fork
+0x014ca292	AlphaBorderInnerRect	fork
+0x014ca2bc	AlphaBorderImageCoverRect	fork
+0x014ca2f0	MaskImageEffectRect	fork
+0x014ca614	copyRightBlueToLeftAlpha	fork
+0x014ca66e	copyBottomBlueToTopAlpha	fork
+0x014ca6a0	fillAlpha	fork
+0x014ca6b4	copyAlphaToProvince	fork
+0x014ca76c	clipAlphaRect	fork
+0x014ca788	fillByProvince	fork
+0x014cabc8	layerExRaster	fork
+0x014cabe4	copyRaster	fork
+0x014caeec	comp_lv	fork
+0x014caf26	WindowSaveImage	fork
+0x014caf46	startSaveLayerImage	fork
+0x014caf6e	cancelSaveLayerImage	fork
+0x014caf98	stopSaveLayerImage	fork
+0x014cafbe	getCropRect	fork
+0x014cafd6	getCropRectZero	fork
+0x014caff6	getDiffRect	fork
+0x014cb03a	getDiffPixel	fork
+0x014cb054	oozeColor	fork
+0x014cb092	copyBlueToAlpha	fork
+0x014cb0b2	isBlank	fork
+0x014cb0ea	clearAlpha	fork
+0x014cb100	saveLayerImageTlg5	fork
+0x014cb14c	saveLayerImagePng	fork
+0x014cb170	saveLayerImagePngOctet	fork
+0x014cb20c	onSaveLayerImageProgress	fork
+0x014cb23e	onSaveLayerImageDone	fork
+0x014cb3fe	layerExShimmer	fork
+0x014cb41c	shimmer	fork
+0x014cb42c	shimmerBuildMap	fork
+0x014cb524	lzfs	
+0x014cb57c	StoragesZip	
+0x014cb594	unmountZip	
+0x014cb620	crypted	
+0x014cb630	deflated	
+0x014cb642	deflateLevel	
+0x014cbb94	ScriptsAdd	fork
+0x014cbbaa	getObjectContext	fork
+0x014cbbcc	isNullContext	fork
+0x014cbbe8	equalStruct	fork
+0x014cbc00	equalStructNumericLoose	fork
+0x014cbe00	shrinkCopy	fork
+0x014cbe16	shrinkCopyFast	fork
+0x014cc04e	RandomVariate	
+0x014cc09c	gammaDist	
+0x014cc0b0	Digest	
+0x014cc0c6	sha1	
+0x014cc0d0	sha256	
+0x014cc0de	ripemd160	
+0x014cc0f2	IntMath	
+0x014cc102	angleAccuracy	
+0x014cc11e	sinAccuracy	
+0x014cc136	arctanIndex	
+0x014cc14e	arctan	
+0x014cc15c	createTable	
+0x014cc174	distance2p	
+0x014cc59a	hexDump	
+0x014cc5b6	getClassInstanceInfo	
+0x014cc628	shuffle	
+0x014cc732	dictionaryKeys	
+0x014cc750	dictionaryValues	
+0x014cc772	dictionaryDump	
+0x014cc86c	tpgtGradientT2B	
+0x014cc88c	tpgtGradientL2R	
+0x014cc8ac	tpgtGradientSpec	
+0x014cc8ce	tpprUser	
+0x014cc8e0	tpprAlpha	
+0x014cc8f4	tpprOpaque	
+0x014cc90a	tpprMask	
+0x014cc91c	tpprProvince	
+0x014cc936	tpftGeneric	
+0x014cc94e	tpftGenericAvg	
+0x014cc96c	tpftEmbossL2R	
+0x014cc988	tpftEmbossR2L	
+0x014cc9a4	tpftEmbossT2B	
+0x014cc9c0	tpftEmbossB2T	
+0x014cc9dc	tpftEmbossLT2RB	
+0x014cc9fc	tpftEmbossLB2RT	
+0x014cca1c	tpftEmbossRT2LB	
+0x014cca3c	tpftEmbossRB2LT	
+0x014cca5c	tpftLaplacian4Dir	
+0x014cca80	tpftLaplacian8Dir	
+0x014ccaa4	tpftPrewitt	
+0x014ccabc	tpftSobel	
+0x014ccad0	tpftRobert	
+0x014ccae6	tpftMosaic	
+0x014ccafc	tpftMedian	
+0x014ccb12	tplcNone	
+0x014ccb24	tplcRGBAvg	
+0x014ccb3a	tplcY601	
+0x014ccb4c	tplcY709	
+0x014ccb5e	tpctUserParametric	
+0x014ccb84	tpctPolyline	
+0x014ccb9e	tpctKAG3Spline	
+0x014ccbbc	tpctCubicSplineOpen	
+0x014ccbe4	tpctCubicSplineClose	
+0x014ccc0e	tpctBezierOpen	
+0x014ccc2c	tpctChaikinOpen	
+0x014ccc4c	tpctChaikinOpenPST	
+0x014ccc72	tpctChaikinClose	
+0x014ccc94	tpctLagrangeInterpolation	
+0x014cccc8	tptmDelauney	
+0x014ccd7c	tpctCPUIsUnknown	
+0x014ccd9e	tpctCPUIsIntel	
+0x014ccdbc	tpctCPUIsAMD	
+0x014ccdd6	tpctCPUIsIDT	
+0x014ccdf0	tpctCPUIsCyrix	
+0x014cce0e	tpctCPUIsNexGen	
+0x014cce2e	tpctCPUIsRise	
+0x014cce4a	tpctCPUIsUMC	
+0x014cce64	tpctCPUIsTransmeta	
+0x014cce8a	tpctCPUHasFPU	
+0x014ccea6	tpctCPUHasMMX	
+0x014ccec2	tpctCPUHas3DNow	
+0x014ccee2	tpctCPUHasSSE	
+0x014ccefe	tpctCPUHasCMOVcc	
+0x014ccf20	tpctCPUHasE3DNow	
+0x014ccf42	tpctCPUHasEMMX	
+0x014ccf60	tpctCPUHasSSE2	
+0x014ccf7e	tpctCPUHasTSC	
+0x014ccf9a	tposUnknownOS	
+0x014ccfb6	tposWindows95	
+0x014ccfd2	tposWindows95OSR10	
+0x014ccff8	tposWindows95OSR20	
+0x014cd01e	tposWindows95OSR21	
+0x014cd044	tposWindows95OSR25	
+0x014cd06a	tposWindows98	
+0x014cd086	tposWindows98SE	
+0x014cd0a6	tposWindowsMe	
+0x014cd0c2	tposWindowsNT3x	
+0x014cd0e2	tposWindowsNT4	
+0x014cd100	tposWindows2000	
+0x014cd120	tposWindowsXP	
+0x014cd13c	tposWindowsServer2003	
+0x014cd168	tposPlatformWin32s	
+0x014cd18e	tposPlatformWin32Windows	
+0x014cd1c0	tposPlatformWin32NT	
+0x014cd1e8	tposSmallbusiness	
+0x014cd20c	tposEnterprise	
+0x014cd22a	tposBackOffice	
+0x014cd248	tposTerminal	
+0x014cd262	tposSmallBusinessRestricted	
+0x014cd29a	tposDataCenter	
+0x014cd2b8	tposPersonal	
+0x014cd2d2	tposBlade	
+0x014cd2e6	tposSecurityAppliance	
+0x014cd312	tposNTWorkstation	
+0x014cd336	tposNTDomainController	
+0x014cd364	tposNTServer	
+0x014cd37e	tppfBasicInfo	
+0x014cd39a	tppfModuleInfo	
+0x014cd3b8	tppfMemoryInfo	
+0x014cd3d6	tppfTimeInfo	
+0x014cd3f0	tppfTokenInfo	
+0x014cd40c	tppfIOInfo	
+0x014cd422	tppfTimeZoneInfo	
+0x014cd444	tppfProcessInfo	
+0x014cd464	tpmbOK	
+0x014cd472	tpmbOKCancel	
+0x014cd48c	tpmbYesNoCancel	
+0x014cd4ac	tpmbAbortRetryIgnore	
+0x014cd4d6	tpmbYesNo	
+0x014cd4ea	tpmbRetryCancel	
+0x014cd50a	tpmbCancelTryContinue	
+0x014cd536	tpmbIconStop	
+0x014cd550	tpmbIconError	
+0x014cd56c	tpmbIconHand	
+0x014cd586	tpmbIconQuestion	
+0x014cd5a8	tpmbIconWarning	
+0x014cd5c8	tpmbIconExclamation	
+0x014cd5f0	tpmbIconAsterisk	
+0x014cd612	tpmbIconInformation	
+0x014cd63a	tpmbDefButton1	
+0x014cd658	tpmbDefButton2	
+0x014cd676	tpmbDefButton3	
+0x014cd694	tpmbDefButton4	
+0x014cd6b2	tpmbApplModal	
+0x014cd6ce	tpmbSystemModal	
+0x014cd6ee	tpmbTaskModal	
+0x014cd70a	tpmbHelp	
+0x014cd71c	tpmbDefaultDesktopOnly	
+0x014cd74a	tpmbRight	
+0x014cd75e	tpmbRTLReading	
+0x014cd77c	tpmbSetForeground	
+0x014cd7a0	tpmbTopMost	
+0x014cd7b8	tpmbServiceNotification	
+0x014cd7e8	tpmbServiceNotificationNT3x	
+0x014cd820	tppbOK	
+0x014cd82e	tppbCancel	
+0x014cd844	tppbAbort	
+0x014cd858	tppbRetry	
+0x014cd86c	tppbIgnore	
+0x014cd882	tppbYes	
+0x014cd892	tppbNo	
+0x014cd8a0	tppbTryAgain	
+0x014cd8ba	tppbContinue	
+0x014cd8d4	tppfLeftButton	
+0x014cd8f2	tppfRightButton	
+0x014cd912	tppfLeftAlign	
+0x014cd92e	tppfCenterAlign	
+0x014cd94e	tppfRightAlign	
+0x014cd96c	tppfVCenterAlign	
+0x014cd98e	tppfBottomAlign	
+0x014cd9ae	tppfNoNotify	
+0x014cd9c8	tppfReturnCmd	
+0x014cd9e4	tppfHorPosAnimation	
+0x014cda0c	tppfHorNegAnimation	
+0x014cda34	tppfVerPosAnimation	
+0x014cda5c	tppfVerNegAnimation	
+0x014cda84	tppfNoAnimation	
+0x014cdaa4	getMemoryStatus	
+0x014cdac4	MemoryLoad	
+0x014cdada	TotalPhys	
+0x014cdaee	AvailPhys	
+0x014cdb02	TotalPageFile	
+0x014cdb1e	AvailPageFile	
+0x014cdb3a	TotalVirtual	
+0x014cdb54	AvailVirtual	
+0x014cdb6e	getOSVersionInfo	
+0x014cdb90	MajorVersion	
+0x014cdbaa	MinorVersion	
+0x014cdbc4	BuildNumber	
+0x014cdbdc	PlatformId	
+0x014cdbf2	CSDVersion	
+0x014cdc1e	SimpleId	
+0x014cdc30	getProcessInfo	
+0x014cdc4e	ErrorMessage	
+0x014cdcc6	trackPopupMenu	
+0x014ce30a	WindowEx	
+0x014ce31c	nchtError	
+0x014ce330	nchtTransparent	
+0x014ce350	nchtNoWhere	
+0x014ce368	nchtClient	fork
+0x014ce37e	nchtCaption	fork
+0x014ce396	nchtSysMenu	fork
+0x014ce3ae	nchtSize	
+0x014ce3c0	nchtGrowBox	
+0x014ce3d8	nchtMenu	fork
+0x014ce3ea	nchtHScroll	
+0x014ce402	nchtVScroll	
+0x014ce41a	nchtMinButton	fork
+0x014ce436	nchtReduce	
+0x014ce44c	nchtMaxButton	fork
+0x014ce468	nchtZoom	
+0x014ce47a	nchtLeft	
+0x014ce48c	nchtRight	
+0x014ce4a0	nchtTop	
+0x014ce4b0	nchtTopLeft	
+0x014ce4c8	nchtTopRight	
+0x014ce4e2	nchtBottom	
+0x014ce4f8	nchtBottomLeft	
+0x014ce516	nchtBottomRight	
+0x014ce536	nchtBorder	
+0x014ce570	maximized	fork
+0x014ce598	showRestore	fork
+0x014ce5b0	resetWindowIcon	fork
+0x014ce5d0	getWindowRect	fork
+0x014ce5ec	getClientRect	fork
+0x014ce608	getNormalRect	fork
+0x014ce624	disableResize	fork
+0x014ce640	setOverlayBitmap	
+0x014ce662	exSystemMenu	fork
+0x014ce67c	enableNCMouseEvent	
+0x014ce6a2	ncHitTest	fork
+0x014ce6b6	focusMenuByKey	fork
+0x014ce6d4	setMessageHook	fork
+0x014ce6f2	bringTo	
+0x014ce702	sendToBack	
+0x014ce718	registerExEvent	fork
+0x014ce738	getNotificationNum	fork
+0x014ce75e	getNotificationName	fork
+0x014ce786	MenuItemEx	
+0x014ce7ae	biSystem	
+0x014ce7c0	biRestore	
+0x014ce7d4	biMinimize	
+0x014ce7ea	biClose	
+0x014ce7fa	biCloseDisabled	
+0x014ce81a	biMinimizeDisabled	
+0x014ce840	biPopupClose	
+0x014ce85a	biPopupRestore	
+0x014ce878	biPopupMaximize	
+0x014ce898	biPopupMinimize	
+0x014ce8b8	rightJustify	fork
+0x014ce8d2	bmpItem	
+0x014ce8e2	bmpChecked	
+0x014ce8f8	bmpUnchecked	
+0x014ce912	PadEx	
+0x014ce926	onResizing	
+0x014ce93c	onMoving	
+0x014ce94e	onMove	
+0x014ce95c	onNcMouseMove	
+0x014ce9a0	_Notifications	
+0x014ce9be	SETFOCUS	fork
+0x014ce9d0	KILLFOCUS	fork
+0x014ce9e4	ENABLE	fork
+0x014ce9f2	SETREDRAW	fork
+0x014cea06	SETTEXT	
+0x014cea16	GETTEXT	
+0x014cea26	GETTEXTLENGTH	
+0x014cea42	CLOSE	fork
+0x014cea4e	QUERYENDSESSION	fork
+0x014cea6e	QUERYOPEN	
+0x014cea82	QUIT	fork
+0x014cea8c	SYSCOLORCHANGE	
+0x014ceaaa	SHOWWINDOW	fork
+0x014ceac0	CTLCOLOR	
+0x014cead2	WININICHANGE	
+0x014ceaec	SETTINGCHANGE	
+0x014ceb08	DEVMODECHANGE	
+0x014ceb24	ACTIVATEAPP	fork
+0x014ceb3c	FONTCHANGE	
+0x014ceb52	TIMECHANGE	
+0x014ceb68	CANCELMODE	
+0x014ceb7e	SETCURSOR	fork
+0x014ceb92	MOUSEACTIVATE	fork
+0x014cebae	CHILDACTIVATE	
+0x014cebca	QUEUESYNC	
+0x014cebde	GETMINMAXINFO	fork
+0x014cebfa	PAINTICON	
+0x014cec0e	ICONERASEBKGND	
+0x014cec2c	NEXTDLGCTL	
+0x014cec42	SPOOLERSTATUS	
+0x014cec5e	DRAWITEM	
+0x014cec70	MEASUREITEM	
+0x014cec88	DELETEITEM	
+0x014cec9e	VKEYTOITEM	
+0x014cecb4	CHARTOITEM	
+0x014cecca	SETFONT	
+0x014cecda	GETFONT	
+0x014cecea	SETHOTKEY	
+0x014cecfe	GETHOTKEY	
+0x014ced12	QUERYDRAGICON	
+0x014ced2e	COMPAREITEM	
+0x014ced46	COMPACTING	
+0x014ced5c	COMMNOTIFY	
+0x014ced72	WINDOWPOSCHANGING	fork
+0x014ced96	WINDOWPOSCHANGED	fork
+0x014cedb8	POWER	
+0x014cedc4	COPYDATA	
+0x014cedd6	CANCELJOURNAL	
+0x014cedf2	INPUTLANGCHANGEREQUEST	
+0x014cee20	INPUTLANGCHANGE	
+0x014cee40	TCARD	
+0x014cee4c	HELP	
+0x014cee56	USERCHANGED	
+0x014cee6e	NOTIFYFORMAT	
+0x014cee88	CONTEXTMENU	
+0x014ceea0	STYLECHANGING	
+0x014ceebc	STYLECHANGED	
+0x014ceed6	DISPLAYCHANGE	fork
+0x014ceef2	GETICON	
+0x014cef02	SETICON	
+0x014cef12	NCCREATE	fork
+0x014cef24	NCDESTROY	fork
+0x014cef38	NCCALCSIZE	fork
+0x014cef4e	NCHITTEST	fork
+0x014cef62	NCACTIVATE	fork
+0x014cef78	GETDLGCODE	
+0x014cef8e	SYNCPAINT	
+0x014cefa2	NCMOUSEMOVE	fork
+0x014cefba	NCLBUTTONDOWN	fork
+0x014cefd6	NCLBUTTONUP	fork
+0x014cefee	NCLBUTTONDBLCLK	fork
+0x014cf00e	NCRBUTTONDOWN	fork
+0x014cf02a	NCRBUTTONUP	fork
+0x014cf042	NCRBUTTONDBLCLK	fork
+0x014cf062	NCMBUTTONDOWN	fork
+0x014cf07e	NCMBUTTONUP	fork
+0x014cf096	NCMBUTTONDBLCLK	
+0x014cf0b6	NCXBUTTONDOWN	
+0x014cf0d2	NCXBUTTONUP	
+0x014cf0ea	NCXBUTTONDBLCLK	
+0x014cf10a	INPUT_DEVICE_CHANGE	
+0x014cf132	INPUT	
+0x014cf13e	KEYFIRST	
+0x014cf150	SYSKEYDOWN	fork
+0x014cf166	SYSKEYUP	fork
+0x014cf178	SYSCHAR	fork
+0x014cf188	SYSDEADCHAR	
+0x014cf1a0	UNICHAR	
+0x014cf1b0	IME_STARTCOMPOSITION	fork
+0x014cf1da	IME_ENDCOMPOSITION	fork
+0x014cf200	IME_COMPOSITION	fork
+0x014cf220	IME_KEYLAST	
+0x014cf238	INITDIALOG	fork
+0x014cf24e	SYSCOMMAND	fork
+0x014cf264	TIMER	fork
+0x014cf270	INITMENU	fork
+0x014cf282	MENUSELECT	fork
+0x014cf298	MENUCHAR	fork
+0x014cf2aa	ENTERIDLE	fork
+0x014cf2be	MENURBUTTONUP	
+0x014cf2da	MENUDRAG	
+0x014cf2ec	MENUGETOBJECT	
+0x014cf308	UNINITMENUPOPUP	
+0x014cf328	MENUCOMMAND	
+0x014cf340	CHANGEUISTATE	
+0x014cf35c	UPDATEUISTATE	
+0x014cf378	QUERYUISTATE	
+0x014cf392	CTLCOLORMSGBOX	
+0x014cf3b0	CTLCOLOREDIT	
+0x014cf3ca	CTLCOLORLISTBOX	
+0x014cf3ea	CTLCOLORBTN	
+0x014cf402	CTLCOLORDLG	
+0x014cf41a	CTLCOLORSCROLLBAR	
+0x014cf43e	CTLCOLORSTATIC	
+0x014cf45c	MOUSEFIRST	
+0x014cf472	MOUSEWHEEL	fork
+0x014cf488	MOUSEHWHEEL	
+0x014cf4a0	MOUSELAST	
+0x014cf4b4	PARENTNOTIFY	
+0x014cf4ce	ENTERMENULOOP	
+0x014cf4ea	EXITMENULOOP	
+0x014cf504	NEXTMENU	
+0x014cf516	SIZING	fork
+0x014cf524	CAPTURECHANGED	fork
+0x014cf542	MOVING	fork
+0x014cf550	POWERBROADCAST	
+0x014cf56e	DEVICECHANGE	
+0x014cf588	MDICREATE	
+0x014cf59c	MDIDESTROY	
+0x014cf5b2	MDIACTIVATE	
+0x014cf5ca	MDIRESTORE	
+0x014cf5e0	MDINEXT	
+0x014cf5f0	MDIMAXIMIZE	
+0x014cf608	MDITILE	
+0x014cf618	MDICASCADE	
+0x014cf62e	MDIICONARRANGE	
+0x014cf64c	MDIGETACTIVE	
+0x014cf666	MDISETMENU	
+0x014cf67c	ENTERSIZEMOVE	fork
+0x014cf698	EXITSIZEMOVE	fork
+0x014cf6b2	DROPFILES	fork
+0x014cf6c6	MDIREFRESHMENU	
+0x014cf6e4	IME_SETCONTEXT	
+0x014cf702	IME_NOTIFY	
+0x014cf718	IME_CONTROL	
+0x014cf730	IME_COMPOSITIONFULL	
+0x014cf758	IME_SELECT	
+0x014cf76e	IME_CHAR	
+0x014cf780	IME_REQUEST	
+0x014cf798	IME_KEYDOWN	
+0x014cf7b0	IME_KEYUP	
+0x014cf7c4	NCMOUSEHOVER	
+0x014cf7de	NCMOUSELEAVE	
+0x014cf7f8	WTSSESSION_CHANGE	
+0x014cf81c	TABLET_FIRST	
+0x014cf836	TABLET_LAST	
+0x014cf856	COPY	
+0x014cf860	PASTE	
+0x014cf86c	CLEAR	
+0x014cf878	UNDO	
+0x014cf882	RENDERFORMAT	
+0x014cf89c	RENDERALLFORMATS	
+0x014cf8be	DESTROYCLIPBOARD	
+0x014cf8e0	DRAWCLIPBOARD	
+0x014cf8fc	PAINTCLIPBOARD	
+0x014cf91a	VSCROLLCLIPBOARD	
+0x014cf93c	SIZECLIPBOARD	
+0x014cf958	ASKCBFORMATNAME	
+0x014cf978	CHANGECBCHAIN	
+0x014cf994	HSCROLLCLIPBOARD	
+0x014cf9b6	QUERYNEWPALETTE	
+0x014cf9d6	PALETTEISCHANGING	
+0x014cf9fa	PALETTECHANGED	
+0x014cfa24	PRINTCLIENT	
+0x014cfa3c	APPCOMMAND	
+0x014cfa52	THEMECHANGED	
+0x014cfa6c	CLIPBOARDUPDATE	
+0x014cfa8c	DWMCOMPOSITIONCHANGED	fork
+0x014cfab8	DWMNCRENDERINGCHANGED	
+0x014cfae4	DWMCOLORIZATIONCOLORCHANGED	
+0x014cfb1c	DWMWINDOWMAXIMIZEDCHANGE	
+0x014cfb4e	GETTITLEBARINFOEX	
+0x014cfb72	HANDHELDFIRST	
+0x014cfb8e	HANDHELDLAST	
+0x014cfba8	AFXFIRST	
+0x014cfbba	AFXLAST	
+0x014cfbca	PENWINFIRST	
+0x014cfbe2	PENWINLAST	
+0x014cfc12	popupEx	
+0x014cfc22	restoreMaximize	
+0x014cfc7e	getRect	
+0x014cfc9c	getPlacement	
+0x014cfcb6	setPlacement	
+0x014cfcd0	bringAfter	
+0x014cfd32	getDisplayMonitors	fork
+0x014cfd58	intersect	fork
+0x014cfda6	getMonitorInfo	fork
+0x014cfdc4	getCursorPos	fork
+0x014cfdf8	getSystemMetrics	
+0x014cfe2a	CLEANBOOT	
+0x014cfe3e	CMONITORS	
+0x014cfe52	CMOUSEBUTTONS	
+0x014cfe6e	CXBORDER	
+0x014cfe80	CXCURSOR	
+0x014cfe92	CXDLGFRAME	
+0x014cfea8	CXDOUBLECLK	
+0x014cfec0	CXDRAG	
+0x014cfece	CXEDGE	
+0x014cfedc	CXFIXEDFRAME	
+0x014cfef6	CXFOCUSBORDER	
+0x014cff12	CXFRAME	
+0x014cff22	CXFULLSCREEN	
+0x014cff3c	CXHSCROLL	
+0x014cff50	CXHTHUMB	
+0x014cff62	CXICON	
+0x014cff70	CXICONSPACING	
+0x014cff8c	CXMAXIMIZED	
+0x014cffa4	CXMAXTRACK	
+0x014cffba	CXMENUCHECK	
+0x014cffd2	CXMENUSIZE	
+0x014cffe8	CXMIN	
+0x014cfff4	CXMINIMIZED	
+0x014d000c	CXMINSPACING	
+0x014d0026	CXMINTRACK	
+0x014d003c	CXPADDEDBORDER	
+0x014d005a	CXSCREEN	
+0x014d006c	CXSIZE	
+0x014d007a	CXSIZEFRAME	
+0x014d0092	CXSMICON	
+0x014d00a4	CXSMSIZE	
+0x014d00b6	CXVIRTUALSCREEN	
+0x014d00d6	CXVSCROLL	
+0x014d00ea	CYBORDER	
+0x014d00fc	CYCAPTION	
+0x014d0110	CYCURSOR	
+0x014d0122	CYDLGFRAME	
+0x014d0138	CYDOUBLECLK	
+0x014d0150	CYDRAG	
+0x014d015e	CYEDGE	
+0x014d016c	CYFIXEDFRAME	
+0x014d0186	CYFOCUSBORDER	
+0x014d01a2	CYFRAME	
+0x014d01b2	CYFULLSCREEN	
+0x014d01cc	CYHSCROLL	
+0x014d01e0	CYICON	
+0x014d01ee	CYICONSPACING	
+0x014d020a	CYKANJIWINDOW	
+0x014d0226	CYMAXIMIZED	
+0x014d023e	CYMAXTRACK	
+0x014d0254	CYMENU	
+0x014d0262	CYMENUCHECK	
+0x014d027a	CYMENUSIZE	
+0x014d0290	CYMIN	
+0x014d029c	CYMINIMIZED	
+0x014d02b4	CYMINSPACING	
+0x014d02ce	CYMINTRACK	
+0x014d02e4	CYSCREEN	
+0x014d02f6	CYSIZE	
+0x014d0304	CYSIZEFRAME	
+0x014d031c	CYSMCAPTION	
+0x014d0334	CYSMICON	
+0x014d0346	CYSMSIZE	
+0x014d0358	CYVIRTUALSCREEN	
+0x014d0378	CYVSCROLL	
+0x014d038c	CYVTHUMB	
+0x014d039e	DBCSENABLED	
+0x014d03c2	IMMENABLED	
+0x014d03d8	MEDIACENTER	
+0x014d03f0	MENUDROPALIGNMENT	
+0x014d0414	MIDEASTENABLED	
+0x014d0432	MOUSEPRESENT	
+0x014d044c	MOUSEHORIZONTALWHEELPRESENT	
+0x014d0484	MOUSEWHEELPRESENT	
+0x014d04a8	NETWORK	
+0x014d04b8	PENWINDOWS	
+0x014d04ce	REMOTECONTROL	
+0x014d04ea	REMOTESESSION	
+0x014d0506	SAMEDISPLAYFORMAT	
+0x014d052a	SECURE	
+0x014d0538	SERVERR2	
+0x014d054a	SHOWSOUNDS	
+0x014d0560	SHUTTINGDOWN	
+0x014d057a	SLOWMACHINE	
+0x014d0592	STARTER	
+0x014d05a2	SWAPBUTTON	
+0x014d05b8	TABLETPC	
+0x014d05ca	readEnvValue	
+0x014d05e4	expandEnvString	
+0x014d0604	setEvalErrorLog	
+0x014d15fa	enableNP	
+0x014d160c	fuzzyReturn	
+0x014d1624	returnErrorStorage	
+0x014d164a	numericMacroArgumentsEnabled	
+0x014d1684	currentLocalVariables	
+0x014d16b0	prelf	
+0x014d16bc	pmacros	
+0x014d16cc	ifLevel	
+0x014d16dc	whileStackDepth	
+0x014d16fc	localVariablesDepth	
+0x014d1724	localVariables	
+0x014d207a	endwhile	
+0x014d209e	pushlocalvar	
+0x014d20b8	poplocalvar	
+0x014d2262	copyvar	
+0x014d25fc	WhileStackDepth	
+0x014d261c	LocalVariablesCount	
+0x014d2656	EnableNP	
+0x014d2668	WhileLevelExp	
+0x014d2684	WhileLevelEach	
+0x014d26a2	whileStack	
+0x014d3054	blur1x	
+0x014d3062	blur1y	
+0x014d3070	blur1	
+0x014d307c	blur2x	
+0x014d308a	blur2y	
+0x014d3098	blur2	
+0x014d3728	gravity	
+0x014d3738	spring	
+0x014d3746	friction	
+0x014d3758	scale_x	
+0x014d3768	scale_y	
+0x014d37a0	blinkIntervalMin	
+0x014d37c2	blinkIntervalMax	
+0x014d37e4	blinkFrameCount	
+0x014d3804	blinkEnabled	
+0x014d3834	lengthDone	
+0x014d387a	mouth	
+0x014d389a	friction_x	
+0x014d38b0	friction_y	
+0x014d38c6	b_rate	
+0x014d38d4	v_bound	
+0x014d38e4	ud_eft	
+0x014d38f2	bend_spd	
+0x014d3904	bend_vol	
+0x014d3916	frameList	fork
+0x014d3944	baseLayer	
+0x014d3958	var_lr	
+0x014d3966	var_ud	
+0x014d3974	bendR	
+0x014d3980	bendS	
+0x014d398c	var_lrm	
+0x014d399c	talkLabel	
+0x014d39b0	optionList	
+0x014d39c6	offValue	
+0x014d39d8	onValue	
+0x014d39e8	transitionList	
+0x014d3a06	var_loop	
+0x014d3a18	variableMatchList	
+0x014d3a3c	loopBegin	
+0x014d3a50	loopEnd	
+0x014d3a60	lastTime	fork
+0x014d3a72	variableList	
+0x014d3a9c	easing	
+0x014d3aec	blendRatio	
+0x014d3b1c	eyebrow	
+0x014d3b5e	outerforce	
+0x014d3b74	curTime	
+0x014d3b84	blendRatioCtrl	
+0x014d3ba2	stopWhenBlendDone	
+0x014d3be0	bust	
+0x014d3bea	hair	
+0x014d3c00	shape	
+0x014d3c1a	bustControl	
+0x014d3c32	hairControl	
+0x014d3c4a	partsControl	
+0x014d3c64	eyeControl	
+0x014d3c7a	eyebrowControl	
+0x014d3c98	mouthControl	
+0x014d3cb2	transitionControl	
+0x014d3cd6	selectorControl	
+0x014d3cf6	loopControl	
+0x014d3d0e	clampControl	
+0x014d3d28	mirrorControl	
+0x014d3d44	instantVariableList	
+0x014d3d6c	timelineControl	
+0x014d3db4	chara	fork
+0x014d3dce	frameProgress	
+0x014d3df4	initPhysics	fork
+0x014d3e0c	unserialize	fork
+0x014d3e24	setRotate	fork
+0x014d3e38	completionType	fork
+0x014d3e56	motionKey	
+0x014d3e8a	priorDraw	
+0x014d3e9e	frameLastTime	
+0x014d3eba	frameLoopTime	
+0x014d3ed6	loopTime	fork
+0x014d3ee8	processedMeshVerticesNum	
+0x014d3f1a	setDrawAffineTranslateMatrix	fork
+0x014d3f54	getCameraOffset	fork
+0x014d3f74	setCameraOffset	fork
+0x014d3f94	modifyRoot	fork
+0x014d3faa	setHairScale	fork
+0x014d3fc4	setPartsScale	fork
+0x014d3fe0	setBustScale	fork
+0x014d3ffa	debugPrint	fork
+0x014d4010	queuing	fork
+0x014d4020	directEdit	fork
+0x014d4036	selectorEnabled	fork
+0x014d4056	variableKeys	fork
+0x014d4070	setMirror	fork
+0x014d4084	getTimelinePlaying	fork
+0x014d40aa	getVariableRange	fork
+0x014d40cc	getVariableFrameList	fork
+0x014d40f6	getMainTimelineLabelList	fork
+0x014d4128	getDiffTimelineLabelList	fork
+0x014d415a	getLoopTimeline	fork
+0x014d417a	getPlayingTimelineInfoList	fork
+0x014d41b0	isSelectorTarget	fork
+0x014d41d2	deactivateSelectorTarget	fork
+0x014d4204	getCommandList	fork
+0x014d4244	ResourceManager	fork
+0x014d4264	setEmotePSBDecryptSeed	fork
+0x014d4292	setEmotePSBDecryptFunc	fork
+0x014d512a	bezierPatch	
+0x014d518e	docmpl	
+0x014d519c	dofst	
+0x014d51a8	dtgt	
+0x014d51b2	timeOffset	
+0x014d51ec	fmin	fork
+0x014d51f6	fmax	
+0x014d5200	vmin	
+0x014d520a	vmax	
+0x014d5214	amin	
+0x014d521e	amax	
+0x014d5228	zmin	
+0x014d5232	zmax	
+0x014d523c	camera	
+0x014d5272	timespan	
+0x014d5302	findSource	
+0x014d5318	originX	fork
+0x014d5328	originY	fork
+0x014d5342	branchVisible	
+0x014d535e	layerVisible	
+0x014d5378	flipX	
+0x014d5384	flipY	
+0x014d5390	zoomX	
+0x014d539c	zoomY	
+0x014d53a8	angleDeg	
+0x014d53ba	angleRad	
+0x014d53cc	slantX	
+0x014d53da	slantY	
+0x014d53f8	particle	
+0x014d540a	drawLayer	
+0x014d55a2	LayerMeshSupport	
+0x014d55c4	debugMeshApp	
+0x014d55de	debugBezierApp	
+0x014d55fc	meshCopy	
+0x014d560e	operateMesh	
+0x014d5626	drawMeshFrame	
+0x014d5642	bezierPatchCopy	
+0x014d5662	operateBezierPatch	
+0x014d5688	drawBezierPatchFrame	
+0x014d56b2	drawBezierPatchMeshFrame	
+0x014d56e4	affinePatch	
+0x014d56fc	translatePatch	
+0x014d571a	affineTranslatePatch	
+0x014d5744	calcPatchBounds	
+0x014d5764	calcMeshBounds	
+0x014d57a2	calcBezierPatchList	
+0x014d57ca	reverseCalcBezierPatch	
+0x014d583a	loadSource	
+0x014d5850	clearCache	fork
+0x014d5866	bufLayer	
+0x014d5a0e	unloadAll	fork
+0x014d5a22	isExistMotion	fork
+0x014d5a3e	findMotion	fork
+0x014d5a54	requireLayerId	fork
+0x014d5a72	releaseLayerId	fork
+0x014d5aa2	setClearColor	fork
+0x014d5abe	setResizable	fork
+0x014d5ad8	removeAllTextures	fork
+0x014d5afc	removeAllBg	fork
+0x014d5b14	removeAllCaption	fork
+0x014d5b36	registerBg	fork
+0x014d5b4c	registerCaption	fork
+0x014d5b6c	unloadUnusedTextures	fork
+0x014d5b96	alphaOpAdd	
+0x014d5bac	captureCanvas	fork
+0x014d5bc8	canvasCaptureEnabled	fork
+0x014d5bf2	clearEnabled	fork
+0x014d5cc4	onFindMotion	
+0x014d5cee	discretization	
+0x014d5d0c	rangeBegin	
+0x014d5d22	rangeEnd	
+0x014d5d46	motionList	
+0x014d5d80	emoteEdit	
+0x014d5d94	parameterize	
+0x014d5dc4	joinTarget	
+0x014d5dda	groundCorrection	
+0x014d5dfc	inheritMask	
+0x014d5e14	transformOrder	
+0x014d5e32	meshTransform	
+0x014d5e4e	meshSyncChildMask	
+0x014d5e72	meshDivision	
+0x014d5e8c	meshCombine	
+0x014d5ea4	stencilType	
+0x014d5ebc	objTriPriority	
+0x014d5eda	motionIndependentLayerInherit	
+0x014d5f16	particleMaxNum	
+0x014d5f34	particleAccelRatio	
+0x014d5f5a	particleInheritAngle	
+0x014d5f84	particleInheritVelocity	
+0x014d5fb4	particleFlyDirection	
+0x014d5fde	particleApplyZoomToVelocity	
+0x014d6016	particleDeleteOutsideScreen	
+0x014d604e	particleTriVolume	
+0x014d6072	particleMotionList	
+0x014d6098	stencilCompositeMaskLayerList	
+0x014d60e2	onGroundCorrection	
+0x014d6144	onSync	
+0x014d6152	onAction	
+0x014d6254	invOffset	
+0x014d6268	invMatrix	
+0x014d6288	cmesh	
+0x014d62a2	triPriority	
+0x014d62cc	divx	
+0x014d62d6	divy	
+0x014d62e0	compositeMesh	
+0x014d62fc	stencilChain	
+0x014d6316	defaultSyncActive	fork
+0x014d633a	defaultTransformOrder	fork
+0x014d6366	resourceManager	fork
+0x014d6386	stealthChara	fork
+0x014d63a0	stealthMotion	fork
+0x014d63d6	outsideFactor	fork
+0x014d63f2	syncActive	fork
+0x014d6408	tickCount	fork
+0x014d641c	frameTickCount	fork
+0x014d643a	cameraActive	fork
+0x014d6454	stereovisionActive	fork
+0x014d647a	meshline	
+0x014d648c	colorWeight	fork
+0x014d64a4	independentLayerInherit	
+0x014d64d4	zFactor	
+0x014d64e4	cameraTarget	
+0x014d64fe	cameraPosition	
+0x014d651c	cameraFOV	
+0x014d6530	cameraAlive	
+0x014d6548	allplaying	fork
+0x014d655e	syncWaiting	fork
+0x014d6576	hasCamera	fork
+0x014d658a	setFlip	fork
+0x014d65c6	setSlant	fork
+0x014d65e8	useD3D	fork
+0x014d65f6	getLayerNames	fork
+0x014d6612	releaseSyncWait	fork
+0x014d6632	calcViewParam	fork
+0x014d664e	getLayerMotion	fork
+0x014d666c	getLayerGetter	fork
+0x014d668a	getLayerGetterList	fork
+0x014d66b0	skipToSync	fork
+0x014d66c6	setStereovisionCameraPosition	fork
+0x014d6702	LayerTypeObj	fork
+0x014d671c	LayerTypeShape	fork
+0x014d673a	LayerTypeLayout	fork
+0x014d675a	LayerTypeMotion	fork
+0x014d677a	LayerTypeParticle	fork
+0x014d679e	LayerTypeCamera	fork
+0x014d67be	ShapeTypePoint	fork
+0x014d67dc	ShapeTypeCircle	fork
+0x014d67fc	ShapeTypeRect	fork
+0x014d6818	ShapeTypeQuad	fork
+0x014d6834	PlayFlagForce	fork
+0x014d6850	PlayFlagChain	fork
+0x014d686c	PlayFlagAsCan	fork
+0x014d6888	PlayFlagJoin	fork
+0x014d68a2	PlayFlagStealth	fork
+0x014d68c2	TransformOrderFlip	fork
+0x014d68e8	TransformOrderSlant	fork
+0x014d6910	TransformOrderZoom	fork
+0x014d6936	TransformOrderAngle	fork
+0x014d695e	CoordinateRecutangularXY	fork
+0x014d6990	CoordinateRecutangularXZ	fork
+0x014d69c2	SourceCache	
+0x014d69da	ObjSource	
+0x014d69ee	SeparateLayerAdaptor	fork
+0x014d6a18	D3DAdaptor	fork
+0x014d6a2e	doAlphaMaskOperation	fork
+0x014d6a58	getD3DAvailable	fork
+0x014d6af8	__Private_Motion_GLLayer	
+0x014d6f72	MultiImage	
+0x014d6f88	addZoom	
+0x014d7006	XMLParser	
+0x014d701a	errorCode	
+0x014d702e	errorString	
+0x014d7046	currentByteIndex	
+0x014d7068	currentColumnNumber	
+0x014d7090	currentByteCount	
+0x014d70b2	startElement	
+0x014d70cc	endElement	
+0x014d70e2	characterData	
+0x014d70fe	processingInstruction	
+0x014d712a	startCdataSection	
+0x014d714e	endCdataSection	
+0x014d716e	defaultHandler	
+0x014d718c	defaultHandlerExpand	
+0x014e00d2	tABCDEFGHIJKLMNOPQRSTUVWXYZ	
+0x014e036e	abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz1234567890	
+0x014e06cc	Sqlite	
+0x014e06e4	execValue	
+0x014e0718	lastInsertRowId	
+0x014e0738	errorMessage	
+0x014e0752	SqliteStatement	
+0x014e0790	bindAt	
+0x014e07a8	columnCount	
+0x014e07ce	getType	
+0x014e07ee	SqliteThread	
+0x014e0822	selectResult	
+0x014e083c	progressUpdateCount	
+0x014e08ee	onStateChange	
+0x014e0d6a	mosaic	
+0x014e1120	hcenterx	
+0x014e1132	centery	
+0x014e14c8	rotatezoom	
+0x014e14de	twist	
+0x014e14ea	twistaccel	
+0x014e1500	rotatevanish	
+0x014e151a	rotateswap	
+0x014e1530	bgcolor	
+0x01501a06	rwave	
+0x01501a1c	maxomega	
+0x01501a2e	bgcolor1	
+0x01501a40	bgcolor2	
+0x01501a52	wavetype	
+0x0150de78	pPlugins	
+0x0151b0ac	kmidiOut	
+0x0151bece	iiiiDDD	
+0x0151c2b2	ab789hijk	
+0x0151c340	cA789A	
+0x0151c4b0	DEFGH	
+0x0151c4f6	ghij	
+0x0151c56a	ABCDEFGH	
+0x0151ce2a	flmnop	
+0x0159c57c	rrrr_r_rrrr	
+0x015e67a8	rTTTTTT	
+0x015e7406	sssss	
+0x015e7412	ssssssssss	
+0x015e7466	BvBvBBk	
+0x015f2310	XHxh	
+0x015f63b0	CHWt	
+0x016234ce	tabcdefghijklmnopqrstuvwxyz	
+0x01632482	opqr	
+0x0163248c	stuvwxyz	
+0x01635432	RTVXP	
+0x01647654	HHHHHHHHHH	
+0x0164776e	E642	

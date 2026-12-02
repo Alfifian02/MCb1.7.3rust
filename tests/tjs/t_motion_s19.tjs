@@ -1,0 +1,102 @@
+// t_motion_s19.tjs - S19: Motion.ResourceManager/Player NYATA (src/plugins/motionplayer_stub.cpp + motion/MotionRender.h)
+// dan shim windowEx.dll (src/plugins/windowEx_shim.cpp). Spesifikasi: docs/spec/motionplayer_protokol_S19.md, docs/spec/windowEx_shim.md.
+// STATUS: BELUM dijalankan di perangkat. Bagian "pipeline penuh" hanya jalan bila berkas MOTION_FILE ada di storage uji
+// (salin title_bg.mtn dari game ke folder uji); bila tidak ada dicatat INFO.
+// Aturan TJS: tests/tjs/README.md (tanpa closure atas lokal; pakai try/catch langsung, check/obs/tlog dari harness.tjs).
+
+var M19_FILE   = "title_bg.mtn";
+var M19_CHARA  = "title_bg";
+var M19_LABEL  = "title";
+
+function run_motion_s19()
+{
+	// ---- 1. windowEx shim
+	var e1 = "";
+	try { Plugins.link("windowEx.dll"); } catch (e) { e1 = e.message; }
+	check("Plugins.link(windowEx.dll) tidak melempar" + (e1 != "" ? " [" + e1 + "]" : ""), e1 == "");
+	var n1 = -2, n2 = -2, n3 = "?", e2 = "";
+	try { n1 = Window.getNotificationNum("SYSKEYDOWN"); n2 = Window.getNotificationNum("TIDAK_ADA_PESAN"); n3 = Window.getNotificationName(0x100); } catch (e) { e2 = e.message; }
+	check("Window.getNotificationNum('SYSKEYDOWN') == 0x104 (galat keybinder.tjs ip 220)" + (e2 != "" ? " [" + e2 + "]" : ""), n1 == 0x104);
+	check("Window.getNotificationNum(nama tak dikenal) == -1", n2 == -1);
+	check("Window.getNotificationName(0x100) == 'KEYDOWN'", n3 == "KEYDOWN");
+	var w = T_WIN;
+	var ok2 = true, why2 = "";
+	try { w.registerExEvent(); w.setMessageHook(true, n1); var cr = w.getClientRect(); var wr = w.getWindowRect(); var ml = w.getDisplayMonitors(); } catch (e) { ok2 = false; why2 = e.message; }
+	check("instance Window: registerExEvent/setMessageHook/getClientRect/getWindowRect/getDisplayMonitors tidak melempar" + (why2 != "" ? " [" + why2 + "]" : ""), ok2);
+	var cr2 = "n/a";
+	try { var r2 = w.getClientRect(); cr2 = (r2 === void) ? "void" : (r2.x + "," + r2.y + "," + r2.w + "," + r2.h); } catch (e) { cr2 = "throw:" + e.message; }
+	obs("Window.getClientRect()", cr2);
+
+	// ---- 2. Motion: registrasi (perbaikan bug TJS_STATICMEMBER)
+	var e3 = "";
+	try { Plugins.link("motionplayer.dll"); } catch (e) { e3 = e.message; }
+	check("Plugins.link(motionplayer.dll) tidak melempar" + (e3 != "" ? " [" + e3 + "]" : ""), e3 == "");
+	var rm = void; var e4 = "";
+	try { rm = new Motion.ResourceManager(w, 20971520); } catch (e) { e4 = e.message; }
+	check("new Motion.ResourceManager(window, 20971520)" + (e4 != "" ? " [" + e4 + "]" : ""), e4 == "");
+	if (e4 != "") return "ok";
+	var hasLoad = true, hasUnload = true, hasClear = true;
+	try { var t1 = rm.load; } catch (e) { hasLoad = false; }
+	try { var t2 = rm.unload; } catch (e) { hasUnload = false; }
+	try { var t3 = rm.clearCache; } catch (e) { hasClear = false; }
+	check("rm.load ada pada INSTANCE (galat log 01:34:34: Member \"load\" does not exist)", hasLoad);
+	check("rm.unload ada pada instance", hasUnload);
+	check("rm.clearCache ada pada instance", hasClear);
+
+	// ---- 3. load berkas yang tidak ada -> melempar (ditangkap game di loadResource)
+	var thrown = false;
+	try { rm.load("tidak_ada_berkas_xyz.mtn"); } catch (e) { thrown = true; }
+	check("rm.load(berkas tidak ada) melempar", thrown);
+
+	// ---- 4. Player tanpa motion
+	var pl = new Motion.Player(rm);
+	check("Player.motion == '' sebelum play (syarat _drawAffine)", pl.motion == "");
+	check("Player.playing == false sebelum play", !pl.playing);
+	check("Player.loopTime < 0 sebelum play", pl.loopTime < 0);
+	pl.chara = "x_chara";
+	check("Player.chara pulang-pergi", pl.chara == "x_chara");
+	var e5 = "";
+	try { pl.play("tidak_ada", Motion.PlayFlagForce); pl.progress(16); pl.setDrawAffineTranslateMatrix(1, 0, 0, 1, 0, 0); } catch (e) { e5 = e.message; }
+	check("play/progress/setDrawAffineTranslateMatrix tanpa resource tidak melempar" + (e5 != "" ? " [" + e5 + "]" : ""), e5 == "");
+	check("Player.motion tetap '' bila label tidak ditemukan", pl.motion == "");
+	var lay = new Layer(w, T_BASE); lay.setImageSize(64, 48); lay.setSizeToImageSize();
+	var e6 = "";
+	try { pl.draw(lay); } catch (e) { e6 = e.message; }
+	check("draw tanpa motion = no-op, tidak melempar" + (e6 != "" ? " [" + e6 + "]" : ""), e6 == "");
+
+	// ---- 5. pipeline penuh (hanya bila berkas ada)
+	if (!Storages.isExistentStorage(M19_FILE)) {
+		tlog("INFO   " + M19_FILE + " tidak ada di storage uji: pipeline penuh dilewati (salin dari game untuk menjalankannya)");
+		return "ok";
+	}
+	var md = void, e7 = "";
+	try { md = rm.load(M19_FILE); } catch (e) { e7 = e.message; }
+	check("rm.load('" + M19_FILE + "')" + (e7 != "" ? " [" + e7 + "]" : ""), e7 == "");
+	if (e7 != "") return "ok";
+	check("hasil load punya path & isMotion", md.path == M19_FILE && md.isMotion == 1);
+	var p2 = new Motion.Player(rm);
+	p2.chara = M19_CHARA;
+	p2.play(M19_LABEL, Motion.PlayFlagForce);
+	check("setelah play: motion == '" + M19_LABEL + "'", p2.motion == M19_LABEL);
+	check("setelah play: playing", !!p2.playing);
+	p2.progress(500);           // 500 ms = 30 frame pada 60 fps
+	var big = new Layer(w, T_BASE); big.setImageSize(1920, 1080); big.setSizeToImageSize();
+	big.fillRect(0, 0, 1920, 1080, 0x00000000);
+	p2.draw(big);
+	var cnt = 0;
+	for (var y = 0; y < 1080; y += 60) for (var x = 0; x < 1920; x += 60) if ((big.getMaskPixel(x, y) & 255) != 0) cnt++;
+	check("draw menghasilkan piksel tidak transparan (cuplikan 32x18 titik): " + cnt, cnt > 0);
+	p2.progress(1000000);       // jauh melewati lastTime (180 frame, tanpa loop)
+	check("setelah melewati lastTime: playing == false (memicu onMotionStop di game)", !p2.playing);
+	check("setelah selesai: motion tetap '" + M19_LABEL + "' (frame akhir ditahan)", p2.motion == M19_LABEL);
+	big.fillRect(0, 0, 1920, 1080, 0x00000000);
+	p2.draw(big); p2.draw(big);   // draw kedua pada kunci yang sama -> jalur cache
+	cnt = 0;
+	for (var y = 0; y < 1080; y += 60) for (var x = 0; x < 1920; x += 60) if ((big.getMaskPixel(x, y) & 255) != 0) cnt++;
+	check("frame akhir masih tergambar lewat jalur cache: " + cnt, cnt > 0);
+	p2.stop();
+	check("stop(): motion == ''", p2.motion == "");
+	rm.unload(M19_FILE);
+	tlog("INFO   selesai uji S19; periksa baris \"[motion]\" di log (load/play/draw, waktu draw per frame)");
+	return "ok";
+}
