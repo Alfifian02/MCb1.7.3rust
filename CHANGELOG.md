@@ -6,7 +6,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Added
-- Built-in gallery with a swipeable viewer (share, delete, in-place video playback), opened from the thumbnail next to the shutter
+- Built-in gallery with a swipeable viewer (pinch and double-tap zoom, share, delete, in-place video playback), opened from the thumbnail next to the shutter
 - Composition grid overlay (rule of thirds, 4×4 grid, golden ratio)
 - Level indicator (horizon) driven by the accelerometer
 - Zoom shortcuts (including ultra wide, if the device supports it) with a live zoom value

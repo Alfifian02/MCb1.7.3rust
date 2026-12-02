@@ -6,6 +6,7 @@ import android.view.ViewGroup
 import android.widget.MediaController
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
+import com.bumptech.glide.load.resource.bitmap.DownsampleStrategy
 import org.fossify.camera.databinding.ItemViewerPageBinding
 import org.fossify.camera.helpers.GalleryItem
 
@@ -14,6 +15,10 @@ class ViewerAdapter(
     private val items: List<GalleryItem>,
     private val onTap: () -> Unit,
 ) : RecyclerView.Adapter<ViewerAdapter.Page>() {
+
+    private companion object {
+        private const val MAX_IMAGE_SIZE = 3072
+    }
 
     init {
         setHasStableIds(true)
@@ -40,7 +45,12 @@ class ViewerAdapter(
         val item = items[position]
         holder.reset()
         holder.binding.apply {
-            Glide.with(pageImage).load(item.uri).fitCenter().into(pageImage)
+            // Big enough to zoom into, small enough to keep a few pages in memory.
+            Glide.with(pageImage)
+                .load(item.uri)
+                .downsample(DownsampleStrategy.AT_MOST)
+                .override(MAX_IMAGE_SIZE)
+                .into(pageImage)
             pageImage.setOnClickListener { onTap() }
             pagePlay.visibility = if (item.isVideo) View.VISIBLE else View.GONE
             pagePlay.setOnClickListener {
