@@ -181,8 +181,8 @@ struct MotionEmotePlayerStub { // Motion.EmotePlayer: anggota sama dengan Player
 	std::map<std::string, tTJSVariant> props;
 };
 struct MotionResourceManagerStub { double cacheSize = 0; };
-struct MotionD3DAdaptorStub {};
-struct MotionSeparateLayerAdaptorStub {};
+struct MotionD3DAdaptorStub { std::map<std::string, tTJSVariant> props; };
+struct MotionSeparateLayerAdaptorStub { std::map<std::string, tTJSVariant> props; };
 struct MotionStub {};
 
 // ---------------------------------------------------------------- daftar member (X-macro)
@@ -229,17 +229,22 @@ struct MotionStub {};
 
 // Method ResourceManager. Instance (S19: sebelumnya salah terdaftar statis): unload, load, clearCache NYATA;
 // sisanya logging. Dua method dekripsi PSB bersifat global -> statis (TEBAKAN).
+// S19b: setClearColor, captureCanvas, unloadUnusedTextures, canvasCaptureEnabled, clearEnabled TERBUKTI milik D3DAdaptor
+// (mainwindow.tjs: _motionD3DAdaptor.canvasCaptureEnabled/setClearColor; affinesourcemotion.tjs: motionD3DAdaptor.clearEnabled,
+// captureCanvas(motionWorkLayer), unloadUnusedTextures()); S17 salah menaruhnya di ResourceManager -> dipindah.
+// Sisanya belum diketahui pemiliknya (tidak muncul di skrip yang diperiksa) dan tetap di sini sebagai logging.
 #define RM_METHODS_LOG(X) \
 	X(unloadAll) X(isExistMotion) X(findMotion) \
-	X(requireLayerId) X(releaseLayerId) X(setClearColor) X(setResizable) \
+	X(requireLayerId) X(releaseLayerId) X(setResizable) \
 	X(removeAllTextures) X(removeAllBg) X(removeAllCaption) \
-	X(registerBg) X(registerCaption) X(unloadUnusedTextures) \
-	X(captureCanvas) X(canvasCaptureEnabled) X(clearEnabled)
+	X(registerBg) X(registerCaption)
 #define RM_METHODS_STATIC(X) X(setEmotePSBDecryptSeed) X(setEmotePSBDecryptFunc)
 #define RM_METHODS_ALL(X) RM_METHODS_LOG(X) RM_METHODS_STATIC(X)
 
-// Method D3DAdaptor / SeparateLayerAdaptor.
-#define D3D_METHODS(X) X(doAlphaMaskOperation)
+// Anggota D3DAdaptor / SeparateLayerAdaptor (jalur D3D tidak aktif karena getD3DAvailable()==0; ini hanya agar sentuhan
+// ke adaptor tidak melempar). Properti disimpan apa adanya.
+#define D3D_METHODS(X) X(doAlphaMaskOperation) X(setClearColor) X(captureCanvas) X(unloadUnusedTextures)
+#define D3D_PROPS(X) X(canvasCaptureEnabled) X(clearEnabled)
 
 // ---------------------------------------------------------------- pembangkit callback (logging)
 #define DEF_PLAYER_M(name) \
@@ -286,6 +291,21 @@ RM_METHODS_ALL(DEF_RM_M)
 	static tjs_error TJS_INTF_METHOD sl_##name(tTJSVariant *r, tjs_int n, tTJSVariant **p, MotionSeparateLayerAdaptorStub *s) { \
 		logCall("Motion.SeparateLayerAdaptor." #name, n, p); return TJS_S_OK; }
 D3D_METHODS(DEF_D3D_M)
+
+#define DEF_D3D_P(name) \
+	static tjs_error TJS_INTF_METHOD d3dg_##name(tTJSVariant *r, tjs_int n, tTJSVariant **p, MotionD3DAdaptorStub *s) { \
+		if (s && r) { auto it = s->props.find(#name); if (it != s->props.end()) *r = it->second; } return TJS_S_OK; } \
+	static tjs_error TJS_INTF_METHOD d3ds_##name(tTJSVariant *r, tjs_int n, tTJSVariant **p, MotionD3DAdaptorStub *s) { \
+		if (n < 1) return TJS_E_BADPARAMCOUNT; \
+		logCall("Motion.D3DAdaptor." #name, 1, p, "set"); \
+		{ if (s) s->props[#name] = *p[0]; } return TJS_S_OK; } \
+	static tjs_error TJS_INTF_METHOD slg_##name(tTJSVariant *r, tjs_int n, tTJSVariant **p, MotionSeparateLayerAdaptorStub *s) { \
+		if (s && r) { auto it = s->props.find(#name); if (it != s->props.end()) *r = it->second; } return TJS_S_OK; } \
+	static tjs_error TJS_INTF_METHOD sls_##name(tTJSVariant *r, tjs_int n, tTJSVariant **p, MotionSeparateLayerAdaptorStub *s) { \
+		if (n < 1) return TJS_E_BADPARAMCOUNT; \
+		logCall("Motion.SeparateLayerAdaptor." #name, 1, p, "set"); \
+		{ if (s) s->props[#name] = *p[0]; } return TJS_S_OK; }
+D3D_PROPS(DEF_D3D_P)
 
 // getD3DAvailable: kembalikan false supaya game memilih jalur non-D3D.
 static tjs_error TJS_INTF_METHOD d3d_getD3DAvailable(tTJSVariant *r, tjs_int n, tTJSVariant **p, MotionD3DAdaptorStub *s) {
@@ -535,6 +555,10 @@ static tjs_error TJS_INTF_METHOD factory_MotionResourceManagerStub(MotionResourc
 #define REG_PLAYER_M(name) NCB_METHOD_RAW_CALLBACK(name, &pm_##name, 0);
 #define REG_PLAYER_P(name) NCB_PROPERTY_RAW_CALLBACK(name, &pg_##name, &ps_##name, 0);
 #define REG_PLAYER_REAL(name) NCB_METHOD_RAW_CALLBACK(name, &pr_##name, 0);
+#define REG_D3D_M(name) NCB_METHOD_RAW_CALLBACK(name, &d3d_##name, 0);
+#define REG_D3D_P(name) NCB_PROPERTY_RAW_CALLBACK(name, &d3dg_##name, &d3ds_##name, 0);
+#define REG_SL_M(name)  NCB_METHOD_RAW_CALLBACK(name, &sl_##name, 0);
+#define REG_SL_P(name)  NCB_PROPERTY_RAW_CALLBACK(name, &slg_##name, &sls_##name, 0);
 #define REG_RM_STATIC(name) NCB_METHOD_RAW_CALLBACK(name, &rm_##name, TJS_STATICMEMBER);
 #define REG_RM_INST(name)   NCB_METHOD_RAW_CALLBACK(name, &rm_##name, 0);
 
@@ -583,13 +607,15 @@ NCB_REGISTER_SUBCLASS(MotionResourceManagerStub) {
 
 NCB_REGISTER_SUBCLASS(MotionD3DAdaptorStub) {
 	Factory(&factory_MotionD3DAdaptorStub);
-	NCB_METHOD_RAW_CALLBACK(doAlphaMaskOperation, &d3d_doAlphaMaskOperation, 0);
+	D3D_METHODS(REG_D3D_M)
+	D3D_PROPS(REG_D3D_P)
 	NCB_METHOD_RAW_CALLBACK(getD3DAvailable,      &d3d_getD3DAvailable,      TJS_STATICMEMBER);
 }
 
 NCB_REGISTER_SUBCLASS(MotionSeparateLayerAdaptorStub) {
 	Factory(&factory_MotionSeparateLayerAdaptorStub);
-	NCB_METHOD_RAW_CALLBACK(doAlphaMaskOperation, &sl_doAlphaMaskOperation, 0);
+	D3D_METHODS(REG_SL_M)
+	D3D_PROPS(REG_SL_P)
 }
 
 NCB_REGISTER_CLASS_DIFFER(Motion, MotionStub) {

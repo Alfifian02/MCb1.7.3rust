@@ -77,7 +77,8 @@ function run_motionplayer_stub()
 	check("new Motion.ResourceManager(host, cacheSize) (" + r4 + ")", r4 == "ok");
 	if (r4 == "ok") {
 		ms_member_checks(rm, "ResourceManager(instance)", MS_RM_METHODS);
-		check("rm.load(path) tidak melempar", callm(rm, "load", [ "uji.mtn" ]) == "ok");
+		// S19: load nyata. Berkas yang tidak ada HARUS melempar (game menangkapnya di loadResource). Sebelum S19 (stub) tidak melempar.
+		check("rm.load(berkas tidak ada) melempar (S19: nyata)", callm(rm, "load", [ "uji_tidak_ada.mtn" ]) != "ok");
 		check("rm.unload(path) tidak melempar", callm(rm, "unload", [ "uji.mtn" ]) == "ok");
 		check("rm.clearCache() tidak melempar", callm(rm, "clearCache", []) == "ok");
 	}
@@ -91,9 +92,13 @@ function run_motionplayer_stub()
 		ms_member_checks(pl, "Player(instance)", MS_PLAYER_METHODS);
 		ms_member_checks(pl, "Player(instance)", MS_PLAYER_PROPS);
 		var bad = 0;
+		// S19: play/draw/setDrawAffineTranslateMatrix kini NYATA dan mewajibkan argumen (play(label), draw(layer), matriks 6 angka):
+		// dipanggil tanpa argumen -> "Invalid argument count". Dikecualikan di sini; perilakunya diuji di t_motion_s19.tjs.
 		for (var i = 0; i < MS_PLAYER_METHODS.count; i++) {
-			var rr = callm(pl, MS_PLAYER_METHODS[i], []);
-			if (rr != "ok") { bad++; tlog("INFO   panggil Player." + MS_PLAYER_METHODS[i] + "() -> " + rr); }
+			var nm = MS_PLAYER_METHODS[i];
+			if (nm == "play" || nm == "draw" || nm == "setDrawAffineTranslateMatrix") continue;
+			var rr = callm(pl, nm, []);
+			if (rr != "ok") { bad++; tlog("INFO   panggil Player." + nm + "() -> " + rr); }
 		}
 		check("semua method Player bisa dipanggil tanpa melempar (gagal: " + bad + ")", bad == 0);
 		// pulang-pergi properti

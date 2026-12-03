@@ -18,6 +18,8 @@
 #include "MsgIntf.h"
 #include "EventIntf.h"
 #include "DebugIntf.h"
+#include <set>
+#include <string>
 #include "tjsArray.h"
 #include "SysInitIntf.h"
 #include "XP3Archive.h"
@@ -1219,11 +1221,54 @@ ttstr TVPSearchPlacedPath(const ttstr & name)
 
 
 //---------------------------------------------------------------------------
+// TVPLogStorageMiss  (S19b: diagnostik generik)
+//---------------------------------------------------------------------------
+// Mencatat nama berkas yang DICARI tetapi tidak ditemukan (Storages.isExistentStorage -> false, atau pembukaan
+// stream untuk baca gagal), satu baris "[miss] <asal>: <nama>" per nama unik, maksimal TVP_STORAGE_MISS_LIMIT nama.
+// Tujuan: game sering menelan galat "berkas tidak ada" dengan try/catch sehingga layar kosong tanpa jejak di log.
+// Mati dengan opsi -logmiss=no. Aman dipanggil dari banyak thread.
+#ifndef TVP_STORAGE_MISS_LIMIT
+#define TVP_STORAGE_MISS_LIMIT 400
+#endif
+static void TVPLogStorageMiss(const tjs_char *where, const ttstr &name)
+{
+	static tTJSCriticalSection cs;
+	static std::set<std::basic_string<tjs_char> > seen;
+	static bool checked = false, enabled = true;
+	tTJSCriticalSectionHolder holder(cs);
+	if(!checked)
+	{
+		checked = true;
+		tTJSVariant v;
+		if(TVPGetCommandLine(TJS_W("-logmiss"), &v))
+		{
+			ttstr o(v);
+			if(o == TJS_W("no") || o == TJS_W("false") || o == TJS_W("0")) enabled = false;
+		}
+	}
+	if(!enabled || name.IsEmpty()) return;
+	if(seen.size() >= TVP_STORAGE_MISS_LIMIT)
+	{
+		if(seen.size() == TVP_STORAGE_MISS_LIMIT)
+		{
+			seen.insert(std::basic_string<tjs_char>(TJS_W("\x01limit")));
+			TVPAddLog(ttstr(TJS_W("[miss] batas ")) + ttstr((tjs_int)TVP_STORAGE_MISS_LIMIT) + TJS_W(" nama unik tercapai; pencatatan dihentikan"));
+		}
+		return;
+	}
+	if(!seen.insert(std::basic_string<tjs_char>(name.c_str())).second) return;
+	TVPAddLog(ttstr(TJS_W("[miss] ")) + where + TJS_W(": ") + name);
+}
+//---------------------------------------------------------------------------
+
+//---------------------------------------------------------------------------
 // TVPIsExistentStorage
 //---------------------------------------------------------------------------
 bool TVPIsExistentStorage(const ttstr &name)
 {
-	return !TVPGetPlacedPath(name).IsEmpty();
+	bool exists = !TVPGetPlacedPath(name).IsEmpty();
+	if(!exists) TVPLogStorageMiss(TJS_W("isExistentStorage"), name);
+	return exists;
 }
 //---------------------------------------------------------------------------
 
@@ -1249,6 +1294,7 @@ static tTJSBinaryStream * _TVPCreateStream(const ttstr & _name, tjs_uint32 flags
 
 	if (name.IsEmpty()) {
 		if (access >= 1) TVPRemoveFromStorageCache(_name);
+		if (access == TJS_BS_READ) TVPLogStorageMiss(TJS_W("open"), _name);
 		TVPThrowExceptionMessage(TVPCannotOpenStorage, _name);
 	}
 
