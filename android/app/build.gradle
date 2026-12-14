@@ -2,6 +2,19 @@ plugins {
     id 'com.android.application'
 }
 
+// Everything that depends on the environment is worked out here, as plain values, so the android {} block below only
+// ever contains the simple `property value` form (like `minSdk 24`). An empty variable counts as unset, because CI
+// passes unset secrets as empty strings.
+def sohEnv = { String name, String fallback ->
+    String value = System.getenv(name)
+    return (value != null && !value.isEmpty()) ? value : fallback
+}
+def sohVersionCode = Integer.parseInt(sohEnv('GITHUB_RUN_NUMBER', '1'))
+def sohKeystore = file(sohEnv('SOH_KEYSTORE', 'soh-debug.keystore'))
+def sohKeystorePassword = sohEnv('SOH_KEYSTORE_PASSWORD', 'android')
+def sohKeyAlias = sohEnv('SOH_KEY_ALIAS', 'androiddebugkey')
+def sohKeyPassword = sohEnv('SOH_KEY_PASSWORD', 'android')
+
 android {
     namespace 'com.shipofharkinian'
     compileSdk 34
@@ -12,7 +25,7 @@ android {
         targetSdk 34
         // Must go up with every build or the installer refuses to update over the previous one. CI passes its run
         // number; local builds fall back to 1.
-        versionCode (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+        versionCode sohVersionCode
         versionName '1.0'
         ndk {
             abiFilters 'arm64-v8a', 'armeabi-v7a'
@@ -28,10 +41,10 @@ android {
     // SOH_KEY_ALIAS and SOH_KEY_PASSWORD; the CI workflow does this when the SOH_KEYSTORE_B64 secret exists.
     signingConfigs {
         debug {
-            storeFile file(System.getenv('SOH_KEYSTORE') ?: 'soh-debug.keystore')
-            storePassword System.getenv('SOH_KEYSTORE_PASSWORD') ?: 'android'
-            keyAlias System.getenv('SOH_KEY_ALIAS') ?: 'androiddebugkey'
-            keyPassword System.getenv('SOH_KEY_PASSWORD') ?: 'android'
+            storeFile sohKeystore
+            storePassword sohKeystorePassword
+            keyAlias sohKeyAlias
+            keyPassword sohKeyPassword
         }
     }
 
