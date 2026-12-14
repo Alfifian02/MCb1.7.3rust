@@ -2,7 +2,6 @@ package com.shipofharkinian;
 
 import android.app.Activity;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.content.res.AssetManager;
 import android.database.Cursor;
 import android.graphics.Color;
@@ -37,9 +36,6 @@ import java.util.List;
  * with a percentage.
  */
 public class LauncherActivity extends Activity {
-    // Bump to re-copy the bundled files after an update.
-    private static final int ASSET_VERSION = 1;
-
     private static final int BG_TOP = Color.rgb(12, 18, 30);
     private static final int BG_BOTTOM = Color.rgb(30, 22, 52);
     private static final int CARD = Color.argb(200, 22, 28, 44);
@@ -74,7 +70,7 @@ public class LauncherActivity extends Activity {
         }
         prepared = true;
         permissionButton.setVisibility(View.GONE);
-        showProgress("Preparing files...", 0);
+        showProgress("Checking files...", -1);
         new Thread(() -> {
             dataDir.mkdirs();
             new File(dataDir, "tmp").mkdirs(); // temp folder the ROM extraction needs (Android has none)
@@ -279,27 +275,39 @@ public class LauncherActivity extends Activity {
     private int lastPermille = -1;
 
     private void copyBundledFiles() throws IOException {
-        SharedPreferences prefs = getSharedPreferences("files", MODE_PRIVATE);
-        if (prefs.getInt("assetVersion", 0) == ASSET_VERSION && new File(dataDir, "soh.o2r").exists()) {
-            return;
-        }
         AssetManager assets = getAssets();
 
+        List<String> all = new ArrayList<>();
+        all.add("soh.o2r");
+        listAssetFiles(assets, "extractor", all);
+
+        // The files on disk are the source of truth (not SharedPreferences, which Android wipes on uninstall): only
+        // copy what is missing or different from the APK. After a reinstall this is normally nothing at all.
+        List<String> stale = BundleSync.findStale(getPackageCodePath(), all, this::targetFor);
+        if (stale.isEmpty()) {
+            return;
+        }
+
         // Work out the total size first so the bar is real.
-        List<String> files = new ArrayList<>();
-        listAssetFiles(assets, "extractor", files);
-        totalBytes = assetSize(assets, "soh.o2r");
-        for (String f : files) {
+        totalBytes = 0;
+        for (String f : stale) {
             totalBytes += assetSize(assets, f);
         }
         copiedBytes = 0;
         lastPermille = -1;
+        runOnUiThread(() -> showProgress("Preparing files...", 0));
 
-        copyAssetFile(assets, "soh.o2r", new File(dataDir, "soh.o2r"));
-        for (String f : files) {
-            copyAssetFile(assets, f, new File(dataDir, "assets/" + f.substring("extractor/".length())));
+        for (String f : stale) {
+            copyAssetFile(assets, f, targetFor(f));
         }
-        prefs.edit().putInt("assetVersion", ASSET_VERSION).apply();
+    }
+
+    /** Where a bundled file lives in the game folder: soh.o2r next to the saves, extractor/* under assets/. */
+    private File targetFor(String assetPath) {
+        if (assetPath.startsWith("extractor/")) {
+            return new File(dataDir, "assets/" + assetPath.substring("extractor/".length()));
+        }
+        return new File(dataDir, assetPath);
     }
 
     private void listAssetFiles(AssetManager assets, String path, List<String> out) throws IOException {
@@ -326,7 +334,9 @@ public class LauncherActivity extends Activity {
         if (parent != null) {
             parent.mkdirs();
         }
-        try (InputStream in = assets.open(path); OutputStream out = new FileOutputStream(target)) {
+        // Write next to the target and move it into place when complete.
+        File tmp = new File(target.getPath() + ".part");
+        try (InputStream in = assets.open(path); OutputStream out = new FileOutputStream(tmp)) {
             byte[] buffer = new byte[1 << 16];
             int n;
             while ((n = in.read(buffer)) > 0) {
@@ -342,5 +352,6 @@ public class LauncherActivity extends Activity {
                 }
             }
         }
+        BundleSync.replace(tmp, target);
     }
 }

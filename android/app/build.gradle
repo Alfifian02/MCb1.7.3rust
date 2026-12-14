@@ -10,16 +10,33 @@ android {
         applicationId 'com.shipofharkinian'
         minSdk 24
         targetSdk 34
-        versionCode 1
+        // Must go up with every build or the installer refuses to update over the previous one. CI passes its run
+        // number; local builds fall back to 1.
+        versionCode (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
         versionName '1.0'
         ndk {
             abiFilters 'arm64-v8a', 'armeabi-v7a'
         }
     }
 
+    // Android only installs an APK over an existing one if both are signed with the SAME key. The default debug
+    // keystore is generated fresh on every CI runner, so every build had a different signature and had to be
+    // installed by uninstalling the old one first. Use a fixed key instead.
+    //
+    // By default that is soh-debug.keystore next to this file: a PUBLIC key (the password is "android"), good enough
+    // for side-loading your own builds. To sign with a private key, set SOH_KEYSTORE (path), SOH_KEYSTORE_PASSWORD,
+    // SOH_KEY_ALIAS and SOH_KEY_PASSWORD; the CI workflow does this when the SOH_KEYSTORE_B64 secret exists.
+    signingConfigs {
+        debug {
+            storeFile file(System.getenv('SOH_KEYSTORE') ?: 'soh-debug.keystore')
+            storePassword System.getenv('SOH_KEYSTORE_PASSWORD') ?: 'android'
+            keyAlias System.getenv('SOH_KEY_ALIAS') ?: 'androiddebugkey'
+            keyPassword System.getenv('SOH_KEY_PASSWORD') ?: 'android'
+        }
+    }
+
     buildTypes {
         release {
-            // Signed with the debug key so the APK installs directly.
             signingConfig signingConfigs.debug
             minifyEnabled false
         }
