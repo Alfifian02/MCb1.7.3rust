@@ -69,6 +69,10 @@ class GfxRenderingAPI {
     }
     virtual void ReadFramebufferToCPU(int fbId, uint32_t width, uint32_t height, uint16_t* rgba16Buf) = 0;
     virtual void ResolveMSAAColorBuffer(int fbIdTarger, int fbIdSrc) = 0;
+    // Tells the backend the depth/stencil contents of this framebuffer are no longer needed (lets tiled GPUs skip
+    // writing them back to memory). Default: nothing.
+    virtual void InvalidateFramebufferDepth(int fbId) {
+    }
     virtual std::unordered_map<std::pair<float, float>, uint16_t, hash_pair_ff>
     GetPixelDepth(int fb_id, const std::set<std::pair<float, float>>& coordinates) = 0;
     virtual void* GetFramebufferTextureId(int fbId) = 0;

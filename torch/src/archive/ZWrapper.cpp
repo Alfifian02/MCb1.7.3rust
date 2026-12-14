@@ -113,7 +113,15 @@ bool ZWrapper::AddFile(const std::string& path, std::vector<char> data) {
     void* packed = nullptr;
     size_t packedSize = 0;
     if (!data.empty()) {
-        const int flags = static_cast<int>(tdefl_create_comp_flags_from_zip_params(MZ_BEST_COMPRESSION, -15, MZ_DEFAULT_STRATEGY));
+#ifdef __ANDROID__
+        // Extraction runs on the phone's CPU. Measured with this miniz on 216 MB of binary data: level 9 took 17.6 s
+        // (67.5 MB), level 4 took 3.7 s (68.8 MB): ~4.7x faster for ~2% more size. Level 4 is the knee: level 3 is no
+        // faster, level 5+ gets slower quickly.
+        constexpr int kZipLevel = 4;
+#else
+        constexpr int kZipLevel = MZ_BEST_COMPRESSION;
+#endif
+        const int flags = static_cast<int>(tdefl_create_comp_flags_from_zip_params(kZipLevel, -15, MZ_DEFAULT_STRATEGY));
         packed = tdefl_compress_mem_to_heap(data.data(), data.size(), &packedSize, flags);
         if (packed != nullptr && packedSize < data.size()) {
             entry.method = 8;

@@ -26,6 +26,9 @@
 #include "ship/resource/factory/ShaderFactory.h"
 #include "fast/interpreter.h"
 #include "ship/config/ConsoleVariable.h"
+#include "fast/backends/gfx_shader_binary_cache.h"
+#include <filesystem>
+#include <vector>
 
 namespace Fast {
 int GfxRenderingAPIOGL::GetMaxTextureSize() {
@@ -399,6 +402,46 @@ static std::string BuildVsShader(const CCFeatures& cc_features) {
     return result;
 }
 
+#ifdef USE_OPENGLES
+// Returns a linked program built from a cached binary, or 0 on any kind of miss (no file, stale key, corrupt file,
+// or a driver that refuses the binary). A refused binary is deleted so we do not retry it every launch.
+static GLuint TryLoadCachedProgram(const std::filesystem::path& file, uint64_t key) {
+    ShaderBinaryCache::Entry entry;
+    if (!ShaderBinaryCache::Load(file, key, entry)) {
+        return 0;
+    }
+
+    GLuint program = glCreateProgram();
+    glProgramBinary(program, (GLenum)entry.binaryFormat, entry.payload.data(), (GLsizei)entry.payload.size());
+
+    GLint linked = 0;
+    glGetProgramiv(program, GL_LINK_STATUS, &linked);
+    if (!linked) {
+        glDeleteProgram(program);
+        std::error_code ec;
+        std::filesystem::remove(file, ec);
+        return 0;
+    }
+    return program;
+}
+
+static void SaveProgramBinary(GLuint program, const std::filesystem::path& file, uint64_t key) {
+    GLint length = 0;
+    glGetProgramiv(program, GL_PROGRAM_BINARY_LENGTH, &length);
+    if (length <= 0 || (uint32_t)length > ShaderBinaryCache::kMaxPayloadSize) {
+        return;
+    }
+
+    std::vector<uint8_t> binary((size_t)length);
+    GLsizei written = 0;
+    GLenum format = 0;
+    glGetProgramBinary(program, length, &written, &format, binary.data());
+    if (written > 0) {
+        ShaderBinaryCache::Store(file, key, (uint32_t)format, binary.data(), (size_t)written);
+    }
+}
+#endif
+
 void GfxRenderingAPIOGL::ClearShaderCache() {
     mShaderProgramPool.clear();
 }
@@ -412,39 +455,56 @@ ShaderProgram* GfxRenderingAPIOGL::CreateAndLoadNewShader(uint64_t shader_id0, u
     const GLint lengths[2] = { (GLint)vs_buf.size(), (GLint)fs_buf.size() };
     GLint success;
 
-    GLuint vertex_shader = glCreateShader(GL_VERTEX_SHADER);
-    glShaderSource(vertex_shader, 1, &sources[0], &lengths[0]);
-    glCompileShader(vertex_shader);
-    glGetShaderiv(vertex_shader, GL_COMPILE_STATUS, &success);
-    if (!success) {
-        GLint max_length = 0;
-        glGetShaderiv(vertex_shader, GL_INFO_LOG_LENGTH, &max_length);
-        char error_log[1024];
-        // fprintf(stderr, "Vertex shader compilation failed\n");
-        glGetShaderInfoLog(vertex_shader, max_length, &max_length, &error_log[0]);
-        // fprintf(stderr, "%s\n", &error_log[0]);
-        abort();
+    GLuint shader_program = 0;
+#ifdef USE_OPENGLES
+    uint64_t binaryCacheKey = 0;
+    std::filesystem::path binaryCacheFile;
+    if (mShaderCacheEnabled) {
+        // The key covers the driver identity and both final GLSL sources, so a driver update, a filtering/sRGB
+        // change or a new soh.o2r shader can never pick up a stale binary.
+        binaryCacheKey = ShaderBinaryCache::MakeKey(mDriverId, vs_buf, fs_buf);
+        binaryCacheFile = ShaderBinaryCache::PathForKey(mShaderCacheDir, binaryCacheKey);
+        shader_program = TryLoadCachedProgram(binaryCacheFile, binaryCacheKey);
     }
+#endif
 
-    GLuint fragment_shader = glCreateShader(GL_FRAGMENT_SHADER);
-    glShaderSource(fragment_shader, 1, &sources[1], &lengths[1]);
-    glCompileShader(fragment_shader);
-    glGetShaderiv(fragment_shader, GL_COMPILE_STATUS, &success);
-    if (!success) {
-        GLint max_length = 0;
-        glGetShaderiv(fragment_shader, GL_INFO_LOG_LENGTH, &max_length);
-        char error_log[1024];
-        fprintf(stderr, "Fragment shader compilation failed\n");
-        glGetShaderInfoLog(fragment_shader, max_length, &max_length, &error_log[0]);
-        fprintf(stderr, "%s\n", &error_log[0]);
-        abort();
-    }
+    if (shader_program == 0) {
+        GLuint vertex_shader = glCreateShader(GL_VERTEX_SHADER);
+        glShaderSource(vertex_shader, 1, &sources[0], &lengths[0]);
+        glCompileShader(vertex_shader);
+        glGetShaderiv(vertex_shader, GL_COMPILE_STATUS, &success);
+        if (!success) {
+            GLint max_length = 0;
+            glGetShaderiv(vertex_shader, GL_INFO_LOG_LENGTH, &max_length);
+            char error_log[1024];
+            // fprintf(stderr, "Vertex shader compilation failed\n");
+            glGetShaderInfoLog(vertex_shader, max_length, &max_length, &error_log[0]);
+            // fprintf(stderr, "%s\n", &error_log[0]);
+            abort();
+        }
 
-    GLuint shader_program = glCreateProgram();
-    glAttachShader(shader_program, vertex_shader);
-    glAttachShader(shader_program, fragment_shader);
-    glLinkProgram(shader_program);
-    {
+        GLuint fragment_shader = glCreateShader(GL_FRAGMENT_SHADER);
+        glShaderSource(fragment_shader, 1, &sources[1], &lengths[1]);
+        glCompileShader(fragment_shader);
+        glGetShaderiv(fragment_shader, GL_COMPILE_STATUS, &success);
+        if (!success) {
+            GLint max_length = 0;
+            glGetShaderiv(fragment_shader, GL_INFO_LOG_LENGTH, &max_length);
+            char error_log[1024];
+            fprintf(stderr, "Fragment shader compilation failed\n");
+            glGetShaderInfoLog(fragment_shader, max_length, &max_length, &error_log[0]);
+            fprintf(stderr, "%s\n", &error_log[0]);
+            abort();
+        }
+
+        shader_program = glCreateProgram();
+        glAttachShader(shader_program, vertex_shader);
+        glAttachShader(shader_program, fragment_shader);
+#ifdef USE_OPENGLES
+        // Required on ES 3.0 for glGetProgramBinary to be allowed to return something.
+        glProgramParameteri(shader_program, GL_PROGRAM_BINARY_RETRIEVABLE_HINT, GL_TRUE);
+#endif
+        glLinkProgram(shader_program);
         GLint linked = 0;
         glGetProgramiv(shader_program, GL_LINK_STATUS, &linked);
         if (!linked) {
@@ -452,6 +512,18 @@ ShaderProgram* GfxRenderingAPIOGL::CreateAndLoadNewShader(uint64_t shader_id0, u
             glGetProgramInfoLog(shader_program, sizeof(log) - 1, nullptr, log);
             SPDLOG_ERROR("Shader program link failed: {}", log);
         }
+
+        // The program owns the compiled code now; the shader objects were previously leaked.
+        glDetachShader(shader_program, vertex_shader);
+        glDetachShader(shader_program, fragment_shader);
+        glDeleteShader(vertex_shader);
+        glDeleteShader(fragment_shader);
+
+#ifdef USE_OPENGLES
+        if (linked && mShaderCacheEnabled) {
+            SaveProgramBinary(shader_program, binaryCacheFile, binaryCacheKey);
+        }
+#endif
     }
 
     size_t cnt = 0;
@@ -714,8 +786,26 @@ void GfxRenderingAPIOGL::DrawTriangles(float buf_vbo[], size_t buf_vbo_len, size
     SetPerDrawUniforms();
 
     // printf("flushing %d tris\n", buf_vbo_num_tris);
+#ifdef USE_OPENGLES
+    {
+        // Append into the ring instead of reallocating the buffer for every flush. The write offset is aligned to
+        // the vertex stride so the vertex attrib pointers stay valid and the draw simply starts at `first`.
+        const size_t strideBytes = (size_t)mCurrentShaderProgram->numFloats * sizeof(float);
+        const size_t dataBytes = sizeof(float) * buf_vbo_len;
+        size_t offset = (mVboWriteOffset + strideBytes - 1) / strideBytes * strideBytes;
+        if (mVboNeedsOrphan || offset + dataBytes > kVboRingSize) {
+            glBufferData(GL_ARRAY_BUFFER, kVboRingSize, nullptr, GL_STREAM_DRAW);
+            mVboNeedsOrphan = false;
+            offset = 0;
+        }
+        glBufferSubData(GL_ARRAY_BUFFER, (GLintptr)offset, (GLsizeiptr)dataBytes, buf_vbo);
+        glDrawArrays(GL_TRIANGLES, (GLint)(offset / strideBytes), 3 * buf_vbo_num_tris);
+        mVboWriteOffset = offset + dataBytes;
+    }
+#else
     glBufferData(GL_ARRAY_BUFFER, sizeof(float) * buf_vbo_len, buf_vbo, GL_STREAM_DRAW);
     glDrawArrays(GL_TRIANGLES, 0, 3 * buf_vbo_num_tris);
+#endif
 }
 
 void GfxRenderingAPIOGL::Init() {
@@ -725,6 +815,11 @@ void GfxRenderingAPIOGL::Init() {
 
     glGenBuffers(1, &mOpenglVbo);
     glBindBuffer(GL_ARRAY_BUFFER, mOpenglVbo);
+#ifdef USE_OPENGLES
+    glBufferData(GL_ARRAY_BUFFER, kVboRingSize, nullptr, GL_STREAM_DRAW);
+    mVboWriteOffset = 0;
+    mVboNeedsOrphan = false;
+#endif
 
 #if defined(__APPLE__) || defined(USE_OPENGLES)
     glGenVertexArrays(1, &mOpenglVao);
@@ -753,6 +848,28 @@ void GfxRenderingAPIOGL::Init() {
 
     glGetIntegerv(GL_MAX_SAMPLES, &mMaxMsaaLevel);
 
+#ifdef USE_OPENGLES
+    {
+        // Program binaries are only valid for the exact driver that produced them.
+        const auto str = [](GLenum name) {
+            const char* v = (const char*)glGetString(name);
+            return std::string(v != nullptr ? v : "?");
+        };
+        mDriverId = str(GL_VENDOR) + "|" + str(GL_RENDERER) + "|" + str(GL_VERSION) + "|" +
+                    str(GL_SHADING_LANGUAGE_VERSION) + "|spbc" + std::to_string(ShaderBinaryCache::kFormatVersion);
+
+        GLint numFormats = 0;
+        glGetIntegerv(GL_NUM_PROGRAM_BINARY_FORMATS, &numFormats);
+        // Escape hatch for drivers with broken program binaries: set gShaderBinaryCache to 0 in the config.
+        const bool userEnabled =
+            Ship::Context::GetRawInstance()->GetConsoleVariables()->GetInteger("gShaderBinaryCache", 1) != 0;
+        mShaderCacheEnabled = userEnabled && numFormats > 0;
+        mShaderCacheDir = Ship::Context::GetPathRelativeToAppDirectory("shader_cache");
+        SPDLOG_INFO("Shader binary cache: {} ({} binary formats, dir {})", mShaderCacheEnabled ? "on" : "off",
+                    numFormats, mShaderCacheDir);
+    }
+#endif
+
     SPDLOG_INFO("OpenGL vendor: {}", (const char*)glGetString(GL_VENDOR));
     SPDLOG_INFO("OpenGL renderer: {}", (const char*)glGetString(GL_RENDERER));
     SPDLOG_INFO("OpenGL version: {}", (const char*)glGetString(GL_VERSION));
@@ -769,6 +886,10 @@ void GfxRenderingAPIOGL::OnResize() {
 
 void GfxRenderingAPIOGL::StartFrame() {
     mFrameCount++;
+#ifdef USE_OPENGLES
+    // Orphan lazily on the first draw of the frame (the VBO is guaranteed to be bound there).
+    mVboNeedsOrphan = true;
+#endif
 }
 
 void GfxRenderingAPIOGL::EndFrame() {
@@ -925,6 +1046,22 @@ void GfxRenderingAPIOGL::ResolveMSAAColorBuffer(int fb_id_target, int fb_id_sour
         mLastScissorEnabled = 1;
         glEnable(GL_SCISSOR_TEST);
     }
+}
+
+void GfxRenderingAPIOGL::InvalidateFramebufferDepth(int fb_id) {
+#ifdef USE_OPENGLES
+    // GLES only: the desktop path reads depth back between frames (lens flare occlusion), the GLES path does not
+    // (see GetPixelDepth), so on GLES nothing can ever look at this depth again. Tiled GPUs can then skip storing it.
+    if (fb_id <= 0 || fb_id >= (int)mFrameBuffers.size() || !mFrameBuffers[fb_id].has_depth_buffer) {
+        return;
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, mFrameBuffers[fb_id].fbo);
+    const GLenum attachments[1] = { GL_DEPTH_STENCIL_ATTACHMENT };
+    glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, attachments);
+    glBindFramebuffer(GL_FRAMEBUFFER, mFrameBuffers[mCurrentFrameBuffer].fbo);
+#else
+    (void)fb_id;
+#endif
 }
 
 void* GfxRenderingAPIOGL::GetFramebufferTextureId(int fb_id) {

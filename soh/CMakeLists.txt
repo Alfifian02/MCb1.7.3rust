@@ -229,6 +229,13 @@ set(ALL_FILES
 if(ANDROID)
     # Android runs the game from a shared library: SDL starts it through SDL_main
     add_library(${PROJECT_NAME} SHARED ${ALL_FILES})
+    # Smaller and slightly faster library: drop unreferenced sections, fold identical functions, strip symbols.
+    # --strip-all only removes .symtab/debug info; .dynsym is kept, so SDL_main and the JNI entry points that
+    # dlsym/JNI look up by name still resolve. Crash backtraces lose function names (keep an unstripped build for that).
+    target_link_options(${PROJECT_NAME} PRIVATE
+        $<$<CONFIG:Release>:-Wl,--gc-sections>
+        $<$<CONFIG:Release>:-Wl,--icf=safe>
+        $<$<CONFIG:Release>:-Wl,--strip-all>)
 else()
     add_executable(${PROJECT_NAME} ${ALL_FILES})
 endif()

@@ -17,6 +17,8 @@
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:allowBackup="true"
+        android:appCategory="game"
+        android:isGame="true"
         android:hasFragileUserData="true"
         android:requestLegacyExternalStorage="true"
         android:preserveLegacyExternalStorage="true"

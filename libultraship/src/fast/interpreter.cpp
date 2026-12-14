@@ -5198,6 +5198,8 @@ void Interpreter::Run(Gfx* commands, const std::unordered_map<Mtx*, MtxF>& mtx_r
     currentDir = std::stack<std::string>();
 
     if (mRendersToFb) {
+        // The game pass is over: its depth/stencil are not needed by the final composite.
+        mRapi->InvalidateFramebufferDepth(mGameFb);
         mRapi->StartDrawToFramebuffer(0, 1);
         mRapi->ClearFramebuffer(true, true);
         if (mMsaaLevel > 1) {

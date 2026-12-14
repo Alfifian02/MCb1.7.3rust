@@ -99,6 +99,7 @@ class GfxRenderingAPIOGL final : public GfxRenderingAPI {
     GetPixelDepth(int fb_id, const std::set<std::pair<float, float>>& coordinates) override;
     void* GetFramebufferTextureId(int fbId) override;
     void SelectTextureFb(int fbId) override;
+    void InvalidateFramebufferDepth(int fbId) override;
     void DeleteTexture(uint32_t texId) override;
     void SetTextureFilter(FilteringMode mode) override;
     FilteringMode GetTextureFilter() override;
@@ -128,6 +129,19 @@ class GfxRenderingAPIOGL final : public GfxRenderingAPI {
 #endif
 
     uint32_t mFrameCount = 0;
+
+#ifdef USE_OPENGLES
+    // Vertex streaming ring buffer: one big VBO, written at a monotonically increasing offset and orphaned
+    // once per frame (or when full) instead of reallocating the buffer on every flush.
+    static constexpr size_t kVboRingSize = 8 * 1024 * 1024;
+    size_t mVboWriteOffset = 0;
+    bool mVboNeedsOrphan = true;
+
+    // Program binary cache (see gfx_shader_binary_cache.h)
+    bool mShaderCacheEnabled = false;
+    std::string mDriverId;
+    std::string mShaderCacheDir;
+#endif
 
     std::vector<FramebufferOGL> mFrameBuffers;
     size_t mCurrentFrameBuffer = 0;

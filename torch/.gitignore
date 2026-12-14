@@ -20,3 +20,6 @@ modding/*
 # Doxygen output
 docs/html
 docs/latex
+
+# libtomcrypt keeps its public headers in a directory called "headers"; they are required to build StormLib.
+!lib/StormLib/src/libtomcrypt/src/headers/

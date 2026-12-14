@@ -97,6 +97,7 @@ public class SohActivity extends SDLActivity {
     protected void onCreate(android.os.Bundle savedInstanceState) {
         DataDir.exportToNative(); // before SDL starts the game
         useWholeScreen(getWindow());
+        tunePerformance(getWindow());
         super.onCreate(savedInstanceState);
         hideSystemBars();
     }
@@ -106,6 +107,20 @@ public class SohActivity extends SDLActivity {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) {
             hideSystemBars();
+        }
+    }
+
+    /**
+     * Ask the system for steady performance instead of short bursts that end in thermal throttling (a no-op on
+     * devices without sustained performance support), and never dim the screen in the middle of a game.
+     */
+    private static void tunePerformance(Window window) {
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (Build.VERSION.SDK_INT >= 24) {
+            try {
+                window.setSustainedPerformanceMode(true);
+            } catch (RuntimeException ignored) {
+            }
         }
     }
 

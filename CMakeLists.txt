@@ -133,10 +133,27 @@ set(CMAKE_C_FLAGS_DEBUG "-g -DDEBUG")
 set(CMAKE_CXX_FLAGS_DEBUG "-g -DDEBUG")
 set(CMAKE_C_FLAGS_RELEASE "-O3 -DNDEBUG")
 set(CMAKE_CXX_FLAGS_RELEASE "-O3 -DNDEBUG")
+elseif(ANDROID)
+# Phone CPUs are the bottleneck here, so trade a bit of build time for speed and size: -O3, per-function sections so
+# the linker can drop dead code, and ThinLTO across soh + libultraship + torch (enabled just below).
+# Float semantics are untouched: -fno-fast-math and -ffp-contract=off below still apply to every target.
+set(CMAKE_C_FLAGS_RELEASE "-O3 -DNDEBUG -ffunction-sections -fdata-sections")
+set(CMAKE_CXX_FLAGS_RELEASE "-O3 -DNDEBUG -ffunction-sections -fdata-sections")
 else()
 set(CMAKE_C_FLAGS_RELEASE "-O2 -DNDEBUG")
 set(CMAKE_CXX_FLAGS_RELEASE "-O2 -DNDEBUG")
 set(CMAKE_OBJCXX_FLAGS_RELEASE "-O2 -DNDEBUG")
+endif()
+
+if(ANDROID)
+    include(CheckIPOSupported)
+    check_ipo_supported(RESULT SOH_ANDROID_IPO_OK OUTPUT SOH_ANDROID_IPO_LOG LANGUAGES C CXX)
+    if(SOH_ANDROID_IPO_OK)
+        # Applies to every target created after this point (torch, libultraship, soh), Release only.
+        set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
+    else()
+        message(WARNING "Android: LTO not supported by this toolchain, building without it:\n${SOH_ANDROID_IPO_LOG}")
+    endif()
 endif()
 
 # Enforce strict, deterministic IEEE-754 floating-point to match N64 (MIPS) semantics.

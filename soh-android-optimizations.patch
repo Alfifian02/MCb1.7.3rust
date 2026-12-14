@@ -1,0 +1,601 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index eb3c3875..19afd4a4 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -133,12 +133,29 @@ set(CMAKE_C_FLAGS_DEBUG "-g -DDEBUG")
+ set(CMAKE_CXX_FLAGS_DEBUG "-g -DDEBUG")
+ set(CMAKE_C_FLAGS_RELEASE "-O3 -DNDEBUG")
+ set(CMAKE_CXX_FLAGS_RELEASE "-O3 -DNDEBUG")
++elseif(ANDROID)
++# Phone CPUs are the bottleneck here, so trade a bit of build time for speed and size: -O3, per-function sections so
++# the linker can drop dead code, and ThinLTO across soh + libultraship + torch (enabled just below).
++# Float semantics are untouched: -fno-fast-math and -ffp-contract=off below still apply to every target.
++set(CMAKE_C_FLAGS_RELEASE "-O3 -DNDEBUG -ffunction-sections -fdata-sections")
++set(CMAKE_CXX_FLAGS_RELEASE "-O3 -DNDEBUG -ffunction-sections -fdata-sections")
+ else()
+ set(CMAKE_C_FLAGS_RELEASE "-O2 -DNDEBUG")
+ set(CMAKE_CXX_FLAGS_RELEASE "-O2 -DNDEBUG")
+ set(CMAKE_OBJCXX_FLAGS_RELEASE "-O2 -DNDEBUG")
+ endif()
+ 
++if(ANDROID)
++    include(CheckIPOSupported)
++    check_ipo_supported(RESULT SOH_ANDROID_IPO_OK OUTPUT SOH_ANDROID_IPO_LOG LANGUAGES C CXX)
++    if(SOH_ANDROID_IPO_OK)
++        # Applies to every target created after this point (torch, libultraship, soh), Release only.
++        set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
++    else()
++        message(WARNING "Android: LTO not supported by this toolchain, building without it:\n${SOH_ANDROID_IPO_LOG}")
++    endif()
++endif()
++
+ # Enforce strict, deterministic IEEE-754 floating-point to match N64 (MIPS) semantics.
+ # Never enable fast-math, and disable FMA contraction: the R4300 CPU and RSP have no
+ # fused multiply-add, so contracting mul+add into an FMA produces extra precision.
+diff --git a/android/app/src/main/AndroidManifest.xml b/android/app/src/main/AndroidManifest.xml
+index be386b55..e6b40f27 100644
+--- a/android/app/src/main/AndroidManifest.xml
++++ b/android/app/src/main/AndroidManifest.xml
+@@ -17,6 +17,8 @@
+         android:icon="@mipmap/ic_launcher"
+         android:roundIcon="@mipmap/ic_launcher_round"
+         android:allowBackup="true"
++        android:appCategory="game"
++        android:isGame="true"
+         android:hasFragileUserData="true"
+         android:requestLegacyExternalStorage="true"
+         android:preserveLegacyExternalStorage="true"
+diff --git a/android/app/src/main/java/com/shipofharkinian/SohActivity.java b/android/app/src/main/java/com/shipofharkinian/SohActivity.java
+index ab9e1cfc..cf98b6a4 100644
+--- a/android/app/src/main/java/com/shipofharkinian/SohActivity.java
++++ b/android/app/src/main/java/com/shipofharkinian/SohActivity.java
+@@ -97,6 +97,7 @@ public class SohActivity extends SDLActivity {
+     protected void onCreate(android.os.Bundle savedInstanceState) {
+         DataDir.exportToNative(); // before SDL starts the game
+         useWholeScreen(getWindow());
++        tunePerformance(getWindow());
+         super.onCreate(savedInstanceState);
+         hideSystemBars();
+     }
+@@ -109,6 +110,20 @@ public class SohActivity extends SDLActivity {
+         }
+     }
+ 
++    /**
++     * Ask the system for steady performance instead of short bursts that end in thermal throttling (a no-op on
++     * devices without sustained performance support), and never dim the screen in the middle of a game.
++     */
++    private static void tunePerformance(Window window) {
++        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
++        if (Build.VERSION.SDK_INT >= 24) {
++            try {
++                window.setSustainedPerformanceMode(true);
++            } catch (RuntimeException ignored) {
++            }
++        }
++    }
++
+     /** Draw under the notch / camera cut-out instead of leaving a black border. */
+     private static void useWholeScreen(Window window) {
+         window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+diff --git a/libultraship/include/fast/backends/gfx_opengl.h b/libultraship/include/fast/backends/gfx_opengl.h
+index af24c702..6ffccd19 100644
+--- a/libultraship/include/fast/backends/gfx_opengl.h
++++ b/libultraship/include/fast/backends/gfx_opengl.h
+@@ -99,6 +99,7 @@ class GfxRenderingAPIOGL final : public GfxRenderingAPI {
+     GetPixelDepth(int fb_id, const std::set<std::pair<float, float>>& coordinates) override;
+     void* GetFramebufferTextureId(int fbId) override;
+     void SelectTextureFb(int fbId) override;
++    void InvalidateFramebufferDepth(int fbId) override;
+     void DeleteTexture(uint32_t texId) override;
+     void SetTextureFilter(FilteringMode mode) override;
+     FilteringMode GetTextureFilter() override;
+@@ -129,6 +130,19 @@ class GfxRenderingAPIOGL final : public GfxRenderingAPI {
+ 
+     uint32_t mFrameCount = 0;
+ 
++#ifdef USE_OPENGLES
++    // Vertex streaming ring buffer: one big VBO, written at a monotonically increasing offset and orphaned
++    // once per frame (or when full) instead of reallocating the buffer on every flush.
++    static constexpr size_t kVboRingSize = 8 * 1024 * 1024;
++    size_t mVboWriteOffset = 0;
++    bool mVboNeedsOrphan = true;
++
++    // Program binary cache (see gfx_shader_binary_cache.h)
++    bool mShaderCacheEnabled = false;
++    std::string mDriverId;
++    std::string mShaderCacheDir;
++#endif
++
+     std::vector<FramebufferOGL> mFrameBuffers;
+     size_t mCurrentFrameBuffer = 0;
+     float mCurrentNoiseScale = 0.0f;
+diff --git a/libultraship/include/fast/backends/gfx_rendering_api.h b/libultraship/include/fast/backends/gfx_rendering_api.h
+index 3eb09961..432c91c1 100644
+--- a/libultraship/include/fast/backends/gfx_rendering_api.h
++++ b/libultraship/include/fast/backends/gfx_rendering_api.h
+@@ -69,6 +69,10 @@ class GfxRenderingAPI {
+     }
+     virtual void ReadFramebufferToCPU(int fbId, uint32_t width, uint32_t height, uint16_t* rgba16Buf) = 0;
+     virtual void ResolveMSAAColorBuffer(int fbIdTarger, int fbIdSrc) = 0;
++    // Tells the backend the depth/stencil contents of this framebuffer are no longer needed (lets tiled GPUs skip
++    // writing them back to memory). Default: nothing.
++    virtual void InvalidateFramebufferDepth(int fbId) {
++    }
+     virtual std::unordered_map<std::pair<float, float>, uint16_t, hash_pair_ff>
+     GetPixelDepth(int fb_id, const std::set<std::pair<float, float>>& coordinates) = 0;
+     virtual void* GetFramebufferTextureId(int fbId) = 0;
+diff --git a/libultraship/src/fast/backends/gfx_opengl.cpp b/libultraship/src/fast/backends/gfx_opengl.cpp
+index 174a86a3..d62bd68a 100644
+--- a/libultraship/src/fast/backends/gfx_opengl.cpp
++++ b/libultraship/src/fast/backends/gfx_opengl.cpp
+@@ -26,6 +26,9 @@
+ #include "ship/resource/factory/ShaderFactory.h"
+ #include "fast/interpreter.h"
+ #include "ship/config/ConsoleVariable.h"
++#include "fast/backends/gfx_shader_binary_cache.h"
++#include <filesystem>
++#include <vector>
+ 
+ namespace Fast {
+ int GfxRenderingAPIOGL::GetMaxTextureSize() {
+@@ -399,6 +402,46 @@ static std::string BuildVsShader(const CCFeatures& cc_features) {
+     return result;
+ }
+ 
++#ifdef USE_OPENGLES
++// Returns a linked program built from a cached binary, or 0 on any kind of miss (no file, stale key, corrupt file,
++// or a driver that refuses the binary). A refused binary is deleted so we do not retry it every launch.
++static GLuint TryLoadCachedProgram(const std::filesystem::path& file, uint64_t key) {
++    ShaderBinaryCache::Entry entry;
++    if (!ShaderBinaryCache::Load(file, key, entry)) {
++        return 0;
++    }
++
++    GLuint program = glCreateProgram();
++    glProgramBinary(program, (GLenum)entry.binaryFormat, entry.payload.data(), (GLsizei)entry.payload.size());
++
++    GLint linked = 0;
++    glGetProgramiv(program, GL_LINK_STATUS, &linked);
++    if (!linked) {
++        glDeleteProgram(program);
++        std::error_code ec;
++        std::filesystem::remove(file, ec);
++        return 0;
++    }
++    return program;
++}
++
++static void SaveProgramBinary(GLuint program, const std::filesystem::path& file, uint64_t key) {
++    GLint length = 0;
++    glGetProgramiv(program, GL_PROGRAM_BINARY_LENGTH, &length);
++    if (length <= 0 || (uint32_t)length > ShaderBinaryCache::kMaxPayloadSize) {
++        return;
++    }
++
++    std::vector<uint8_t> binary((size_t)length);
++    GLsizei written = 0;
++    GLenum format = 0;
++    glGetProgramBinary(program, length, &written, &format, binary.data());
++    if (written > 0) {
++        ShaderBinaryCache::Store(file, key, (uint32_t)format, binary.data(), (size_t)written);
++    }
++}
++#endif
++
+ void GfxRenderingAPIOGL::ClearShaderCache() {
+     mShaderProgramPool.clear();
+ }
+@@ -412,39 +455,56 @@ ShaderProgram* GfxRenderingAPIOGL::CreateAndLoadNewShader(uint64_t shader_id0, u
+     const GLint lengths[2] = { (GLint)vs_buf.size(), (GLint)fs_buf.size() };
+     GLint success;
+ 
+-    GLuint vertex_shader = glCreateShader(GL_VERTEX_SHADER);
+-    glShaderSource(vertex_shader, 1, &sources[0], &lengths[0]);
+-    glCompileShader(vertex_shader);
+-    glGetShaderiv(vertex_shader, GL_COMPILE_STATUS, &success);
+-    if (!success) {
+-        GLint max_length = 0;
+-        glGetShaderiv(vertex_shader, GL_INFO_LOG_LENGTH, &max_length);
+-        char error_log[1024];
+-        // fprintf(stderr, "Vertex shader compilation failed\n");
+-        glGetShaderInfoLog(vertex_shader, max_length, &max_length, &error_log[0]);
+-        // fprintf(stderr, "%s\n", &error_log[0]);
+-        abort();
++    GLuint shader_program = 0;
++#ifdef USE_OPENGLES
++    uint64_t binaryCacheKey = 0;
++    std::filesystem::path binaryCacheFile;
++    if (mShaderCacheEnabled) {
++        // The key covers the driver identity and both final GLSL sources, so a driver update, a filtering/sRGB
++        // change or a new soh.o2r shader can never pick up a stale binary.
++        binaryCacheKey = ShaderBinaryCache::MakeKey(mDriverId, vs_buf, fs_buf);
++        binaryCacheFile = ShaderBinaryCache::PathForKey(mShaderCacheDir, binaryCacheKey);
++        shader_program = TryLoadCachedProgram(binaryCacheFile, binaryCacheKey);
+     }
++#endif
+ 
+-    GLuint fragment_shader = glCreateShader(GL_FRAGMENT_SHADER);
+-    glShaderSource(fragment_shader, 1, &sources[1], &lengths[1]);
+-    glCompileShader(fragment_shader);
+-    glGetShaderiv(fragment_shader, GL_COMPILE_STATUS, &success);
+-    if (!success) {
+-        GLint max_length = 0;
+-        glGetShaderiv(fragment_shader, GL_INFO_LOG_LENGTH, &max_length);
+-        char error_log[1024];
+-        fprintf(stderr, "Fragment shader compilation failed\n");
+-        glGetShaderInfoLog(fragment_shader, max_length, &max_length, &error_log[0]);
+-        fprintf(stderr, "%s\n", &error_log[0]);
+-        abort();
+-    }
++    if (shader_program == 0) {
++        GLuint vertex_shader = glCreateShader(GL_VERTEX_SHADER);
++        glShaderSource(vertex_shader, 1, &sources[0], &lengths[0]);
++        glCompileShader(vertex_shader);
++        glGetShaderiv(vertex_shader, GL_COMPILE_STATUS, &success);
++        if (!success) {
++            GLint max_length = 0;
++            glGetShaderiv(vertex_shader, GL_INFO_LOG_LENGTH, &max_length);
++            char error_log[1024];
++            // fprintf(stderr, "Vertex shader compilation failed\n");
++            glGetShaderInfoLog(vertex_shader, max_length, &max_length, &error_log[0]);
++            // fprintf(stderr, "%s\n", &error_log[0]);
++            abort();
++        }
+ 
+-    GLuint shader_program = glCreateProgram();
+-    glAttachShader(shader_program, vertex_shader);
+-    glAttachShader(shader_program, fragment_shader);
+-    glLinkProgram(shader_program);
+-    {
++        GLuint fragment_shader = glCreateShader(GL_FRAGMENT_SHADER);
++        glShaderSource(fragment_shader, 1, &sources[1], &lengths[1]);
++        glCompileShader(fragment_shader);
++        glGetShaderiv(fragment_shader, GL_COMPILE_STATUS, &success);
++        if (!success) {
++            GLint max_length = 0;
++            glGetShaderiv(fragment_shader, GL_INFO_LOG_LENGTH, &max_length);
++            char error_log[1024];
++            fprintf(stderr, "Fragment shader compilation failed\n");
++            glGetShaderInfoLog(fragment_shader, max_length, &max_length, &error_log[0]);
++            fprintf(stderr, "%s\n", &error_log[0]);
++            abort();
++        }
++
++        shader_program = glCreateProgram();
++        glAttachShader(shader_program, vertex_shader);
++        glAttachShader(shader_program, fragment_shader);
++#ifdef USE_OPENGLES
++        // Required on ES 3.0 for glGetProgramBinary to be allowed to return something.
++        glProgramParameteri(shader_program, GL_PROGRAM_BINARY_RETRIEVABLE_HINT, GL_TRUE);
++#endif
++        glLinkProgram(shader_program);
+         GLint linked = 0;
+         glGetProgramiv(shader_program, GL_LINK_STATUS, &linked);
+         if (!linked) {
+@@ -452,6 +512,18 @@ ShaderProgram* GfxRenderingAPIOGL::CreateAndLoadNewShader(uint64_t shader_id0, u
+             glGetProgramInfoLog(shader_program, sizeof(log) - 1, nullptr, log);
+             SPDLOG_ERROR("Shader program link failed: {}", log);
+         }
++
++        // The program owns the compiled code now; the shader objects were previously leaked.
++        glDetachShader(shader_program, vertex_shader);
++        glDetachShader(shader_program, fragment_shader);
++        glDeleteShader(vertex_shader);
++        glDeleteShader(fragment_shader);
++
++#ifdef USE_OPENGLES
++        if (linked && mShaderCacheEnabled) {
++            SaveProgramBinary(shader_program, binaryCacheFile, binaryCacheKey);
++        }
++#endif
+     }
+ 
+     size_t cnt = 0;
+@@ -714,8 +786,26 @@ void GfxRenderingAPIOGL::DrawTriangles(float buf_vbo[], size_t buf_vbo_len, size
+     SetPerDrawUniforms();
+ 
+     // printf("flushing %d tris\n", buf_vbo_num_tris);
++#ifdef USE_OPENGLES
++    {
++        // Append into the ring instead of reallocating the buffer for every flush. The write offset is aligned to
++        // the vertex stride so the vertex attrib pointers stay valid and the draw simply starts at `first`.
++        const size_t strideBytes = (size_t)mCurrentShaderProgram->numFloats * sizeof(float);
++        const size_t dataBytes = sizeof(float) * buf_vbo_len;
++        size_t offset = (mVboWriteOffset + strideBytes - 1) / strideBytes * strideBytes;
++        if (mVboNeedsOrphan || offset + dataBytes > kVboRingSize) {
++            glBufferData(GL_ARRAY_BUFFER, kVboRingSize, nullptr, GL_STREAM_DRAW);
++            mVboNeedsOrphan = false;
++            offset = 0;
++        }
++        glBufferSubData(GL_ARRAY_BUFFER, (GLintptr)offset, (GLsizeiptr)dataBytes, buf_vbo);
++        glDrawArrays(GL_TRIANGLES, (GLint)(offset / strideBytes), 3 * buf_vbo_num_tris);
++        mVboWriteOffset = offset + dataBytes;
++    }
++#else
+     glBufferData(GL_ARRAY_BUFFER, sizeof(float) * buf_vbo_len, buf_vbo, GL_STREAM_DRAW);
+     glDrawArrays(GL_TRIANGLES, 0, 3 * buf_vbo_num_tris);
++#endif
+ }
+ 
+ void GfxRenderingAPIOGL::Init() {
+@@ -725,6 +815,11 @@ void GfxRenderingAPIOGL::Init() {
+ 
+     glGenBuffers(1, &mOpenglVbo);
+     glBindBuffer(GL_ARRAY_BUFFER, mOpenglVbo);
++#ifdef USE_OPENGLES
++    glBufferData(GL_ARRAY_BUFFER, kVboRingSize, nullptr, GL_STREAM_DRAW);
++    mVboWriteOffset = 0;
++    mVboNeedsOrphan = false;
++#endif
+ 
+ #if defined(__APPLE__) || defined(USE_OPENGLES)
+     glGenVertexArrays(1, &mOpenglVao);
+@@ -753,6 +848,28 @@ void GfxRenderingAPIOGL::Init() {
+ 
+     glGetIntegerv(GL_MAX_SAMPLES, &mMaxMsaaLevel);
+ 
++#ifdef USE_OPENGLES
++    {
++        // Program binaries are only valid for the exact driver that produced them.
++        const auto str = [](GLenum name) {
++            const char* v = (const char*)glGetString(name);
++            return std::string(v != nullptr ? v : "?");
++        };
++        mDriverId = str(GL_VENDOR) + "|" + str(GL_RENDERER) + "|" + str(GL_VERSION) + "|" +
++                    str(GL_SHADING_LANGUAGE_VERSION) + "|spbc" + std::to_string(ShaderBinaryCache::kFormatVersion);
++
++        GLint numFormats = 0;
++        glGetIntegerv(GL_NUM_PROGRAM_BINARY_FORMATS, &numFormats);
++        // Escape hatch for drivers with broken program binaries: set gShaderBinaryCache to 0 in the config.
++        const bool userEnabled =
++            Ship::Context::GetRawInstance()->GetConsoleVariables()->GetInteger("gShaderBinaryCache", 1) != 0;
++        mShaderCacheEnabled = userEnabled && numFormats > 0;
++        mShaderCacheDir = Ship::Context::GetPathRelativeToAppDirectory("shader_cache");
++        SPDLOG_INFO("Shader binary cache: {} ({} binary formats, dir {})", mShaderCacheEnabled ? "on" : "off",
++                    numFormats, mShaderCacheDir);
++    }
++#endif
++
+     SPDLOG_INFO("OpenGL vendor: {}", (const char*)glGetString(GL_VENDOR));
+     SPDLOG_INFO("OpenGL renderer: {}", (const char*)glGetString(GL_RENDERER));
+     SPDLOG_INFO("OpenGL version: {}", (const char*)glGetString(GL_VERSION));
+@@ -769,6 +886,10 @@ void GfxRenderingAPIOGL::OnResize() {
+ 
+ void GfxRenderingAPIOGL::StartFrame() {
+     mFrameCount++;
++#ifdef USE_OPENGLES
++    // Orphan lazily on the first draw of the frame (the VBO is guaranteed to be bound there).
++    mVboNeedsOrphan = true;
++#endif
+ }
+ 
+ void GfxRenderingAPIOGL::EndFrame() {
+@@ -927,6 +1048,22 @@ void GfxRenderingAPIOGL::ResolveMSAAColorBuffer(int fb_id_target, int fb_id_sour
+     }
+ }
+ 
++void GfxRenderingAPIOGL::InvalidateFramebufferDepth(int fb_id) {
++#ifdef USE_OPENGLES
++    // GLES only: the desktop path reads depth back between frames (lens flare occlusion), the GLES path does not
++    // (see GetPixelDepth), so on GLES nothing can ever look at this depth again. Tiled GPUs can then skip storing it.
++    if (fb_id <= 0 || fb_id >= (int)mFrameBuffers.size() || !mFrameBuffers[fb_id].has_depth_buffer) {
++        return;
++    }
++    glBindFramebuffer(GL_FRAMEBUFFER, mFrameBuffers[fb_id].fbo);
++    const GLenum attachments[1] = { GL_DEPTH_STENCIL_ATTACHMENT };
++    glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, attachments);
++    glBindFramebuffer(GL_FRAMEBUFFER, mFrameBuffers[mCurrentFrameBuffer].fbo);
++#else
++    (void)fb_id;
++#endif
++}
++
+ void* GfxRenderingAPIOGL::GetFramebufferTextureId(int fb_id) {
+     return (void*)(uintptr_t)mFrameBuffers[fb_id].clrbuf;
+ }
+diff --git a/libultraship/src/fast/backends/gfx_shader_binary_cache.h b/libultraship/src/fast/backends/gfx_shader_binary_cache.h
+new file mode 100644
+index 00000000..b94c8976
+--- /dev/null
++++ b/libultraship/src/fast/backends/gfx_shader_binary_cache.h
+@@ -0,0 +1,147 @@
++#pragma once
++
++// On-disk cache for linked GL shader program binaries (glGetProgramBinary / glProgramBinary).
++//
++// Deliberately free of any GL / SDL / engine dependency so it can be unit tested on the host.
++// The GL glue lives in gfx_opengl.cpp.
++//
++// File layout (little endian, as written by this host):
++//   u32 magic          'SPBC'
++//   u32 version        kFormatVersion
++//   u64 key            hash of everything that influences the binary (driver id + shader sources)
++//   u32 binaryFormat   value returned by glGetProgramBinary
++//   u32 payloadSize
++//   u64 payloadHash    FNV-1a of the payload, catches truncation / bit rot
++//   u8  payload[payloadSize]
++
++#include <cstdint>
++#include <cstdio>
++#include <cstring>
++#include <filesystem>
++#include <string>
++#include <vector>
++
++namespace Fast::ShaderBinaryCache {
++
++constexpr uint32_t kMagic = 0x43425053; // "SPBC"
++constexpr uint32_t kFormatVersion = 1;
++// Refuse absurd sizes so a corrupted header can never make us allocate gigabytes.
++constexpr uint32_t kMaxPayloadSize = 16u * 1024u * 1024u;
++
++struct Header {
++    uint32_t magic;
++    uint32_t version;
++    uint64_t key;
++    uint32_t binaryFormat;
++    uint32_t payloadSize;
++    uint64_t payloadHash;
++};
++// No implicit padding on any ABI we ship (arm64, armv7, x86_64): files must be portable between runs.
++static_assert(sizeof(Header) == 32, "ShaderBinaryCache::Header must be exactly 32 bytes");
++
++inline uint64_t Fnv1a(const void* data, size_t len, uint64_t seed = 0xcbf29ce484222325ull) {
++    const auto* p = static_cast<const uint8_t*>(data);
++    uint64_t h = seed;
++    for (size_t i = 0; i < len; i++) {
++        h ^= p[i];
++        h *= 0x100000001b3ull;
++    }
++    return h;
++}
++
++inline uint64_t Fnv1a(const std::string& s, uint64_t seed = 0xcbf29ce484222325ull) {
++    return Fnv1a(s.data(), s.size(), seed);
++}
++
++// Everything that can change the compiled result must be folded into the key: the driver
++// (so an OS / GPU driver update invalidates old binaries), and both final GLSL sources.
++inline uint64_t MakeKey(const std::string& driverId, const std::string& vsSource, const std::string& fsSource) {
++    uint64_t h = Fnv1a(driverId);
++    // Separate the fields so ("ab","c") and ("a","bc") do not collide.
++    const char sep = '\0';
++    h = Fnv1a(&sep, 1, h);
++    h = Fnv1a(vsSource, h);
++    h = Fnv1a(&sep, 1, h);
++    h = Fnv1a(fsSource, h);
++    return h;
++}
++
++inline std::filesystem::path PathForKey(const std::filesystem::path& dir, uint64_t key) {
++    char name[32];
++    std::snprintf(name, sizeof(name), "%016llx.spb", static_cast<unsigned long long>(key));
++    return dir / name;
++}
++
++struct Entry {
++    uint32_t binaryFormat = 0;
++    std::vector<uint8_t> payload;
++};
++
++inline bool Load(const std::filesystem::path& file, uint64_t expectedKey, Entry& out) {
++    FILE* f = std::fopen(file.string().c_str(), "rb");
++    if (f == nullptr) {
++        return false;
++    }
++
++    Header h{};
++
++    bool ok = std::fread(&h, sizeof(h), 1, f) == 1 && h.magic == kMagic && h.version == kFormatVersion &&
++              h.key == expectedKey && h.payloadSize > 0 && h.payloadSize <= kMaxPayloadSize;
++
++    if (ok) {
++        out.payload.resize(h.payloadSize);
++        ok = std::fread(out.payload.data(), 1, h.payloadSize, f) == h.payloadSize;
++        // A longer file than the header claims is also corrupt.
++        if (ok) {
++            uint8_t extra;
++            ok = std::fread(&extra, 1, 1, f) == 0;
++        }
++        ok = ok && Fnv1a(out.payload.data(), out.payload.size()) == h.payloadHash;
++        out.binaryFormat = h.binaryFormat;
++    }
++    std::fclose(f);
++
++    if (!ok) {
++        out.payload.clear();
++    }
++    return ok;
++}
++
++// Writes to a temp file and renames, so a crash / kill mid-write can never leave a half
++// written file that later gets mistaken for a valid one (and even then Load validates it).
++inline bool Store(const std::filesystem::path& file, uint64_t key, uint32_t binaryFormat, const void* data,
++                  size_t size) {
++    if (data == nullptr || size == 0 || size > kMaxPayloadSize) {
++        return false;
++    }
++
++    std::error_code ec;
++    std::filesystem::create_directories(file.parent_path(), ec);
++    if (ec) {
++        return false;
++    }
++
++    std::filesystem::path tmp = file;
++    tmp += ".tmp";
++
++    FILE* f = std::fopen(tmp.string().c_str(), "wb");
++    if (f == nullptr) {
++        return false;
++    }
++
++    const Header h{ kMagic, kFormatVersion, key, binaryFormat, static_cast<uint32_t>(size), Fnv1a(data, size) };
++
++    bool ok = std::fwrite(&h, sizeof(h), 1, f) == 1 && std::fwrite(data, 1, size, f) == size;
++    ok = (std::fclose(f) == 0) && ok;
++
++    if (ok) {
++        std::filesystem::rename(tmp, file, ec);
++        ok = !ec;
++    }
++    if (!ok) {
++        std::filesystem::remove(tmp, ec);
++    }
++    return ok;
++}
++
++} // namespace Fast::ShaderBinaryCache
+diff --git a/libultraship/src/fast/interpreter.cpp b/libultraship/src/fast/interpreter.cpp
+index 72658021..38382075 100644
+--- a/libultraship/src/fast/interpreter.cpp
++++ b/libultraship/src/fast/interpreter.cpp
+@@ -5198,6 +5198,8 @@ void Interpreter::Run(Gfx* commands, const std::unordered_map<Mtx*, MtxF>& mtx_r
+     currentDir = std::stack<std::string>();
+ 
+     if (mRendersToFb) {
++        // The game pass is over: its depth/stencil are not needed by the final composite.
++        mRapi->InvalidateFramebufferDepth(mGameFb);
+         mRapi->StartDrawToFramebuffer(0, 1);
+         mRapi->ClearFramebuffer(true, true);
+         if (mMsaaLevel > 1) {
+diff --git a/soh/CMakeLists.txt b/soh/CMakeLists.txt
+index fa03a9b2..f7d9f04c 100644
+--- a/soh/CMakeLists.txt
++++ b/soh/CMakeLists.txt
+@@ -229,6 +229,13 @@ set(ALL_FILES
+ if(ANDROID)
+     # Android runs the game from a shared library: SDL starts it through SDL_main
+     add_library(${PROJECT_NAME} SHARED ${ALL_FILES})
++    # Smaller and slightly faster library: drop unreferenced sections, fold identical functions, strip symbols.
++    # --strip-all only removes .symtab/debug info; .dynsym is kept, so SDL_main and the JNI entry points that
++    # dlsym/JNI look up by name still resolve. Crash backtraces lose function names (keep an unstripped build for that).
++    target_link_options(${PROJECT_NAME} PRIVATE
++        $<$<CONFIG:Release>:-Wl,--gc-sections>
++        $<$<CONFIG:Release>:-Wl,--icf=safe>
++        $<$<CONFIG:Release>:-Wl,--strip-all>)
+ else()
+     add_executable(${PROJECT_NAME} ${ALL_FILES})
+ endif()
+diff --git a/torch/src/archive/ZWrapper.cpp b/torch/src/archive/ZWrapper.cpp
+index 54fb83a7..3bb49e05 100644
+--- a/torch/src/archive/ZWrapper.cpp
++++ b/torch/src/archive/ZWrapper.cpp
+@@ -113,7 +113,15 @@ bool ZWrapper::AddFile(const std::string& path, std::vector<char> data) {
+     void* packed = nullptr;
+     size_t packedSize = 0;
+     if (!data.empty()) {
+-        const int flags = static_cast<int>(tdefl_create_comp_flags_from_zip_params(MZ_BEST_COMPRESSION, -15, MZ_DEFAULT_STRATEGY));
++#ifdef __ANDROID__
++        // Extraction runs on the phone's CPU. Measured with this miniz on 216 MB of binary data: level 9 took 17.6 s
++        // (67.5 MB), level 4 took 3.7 s (68.8 MB): ~4.7x faster for ~2% more size. Level 4 is the knee: level 3 is no
++        // faster, level 5+ gets slower quickly.
++        constexpr int kZipLevel = 4;
++#else
++        constexpr int kZipLevel = MZ_BEST_COMPRESSION;
++#endif
++        const int flags = static_cast<int>(tdefl_create_comp_flags_from_zip_params(kZipLevel, -15, MZ_DEFAULT_STRATEGY));
+         packed = tdefl_compress_mem_to_heap(data.data(), data.size(), &packedSize, flags);
+         if (packed != nullptr && packedSize < data.size()) {
+             entry.method = 8;
