@@ -78,3 +78,20 @@ Masukan: `KrkrForkLatest.zip`, `krkr_console.log` (27 sesi, UTF-16LE), `LLLpatch
   Yang berguna: `crates/art3m1s-emote` (±5.800 baris Rust: `psb.rs`, `motion.rs`, `player.rs`, `render.rs`) — parser PSB v2–v4, mesh/bezier, stencil mask, blend mode, `meshSyncChild`;
   README-nya menyebut dicocokkan dengan plugin `emoteplayer` milik KRKRSDL3. Rujukan untuk renderer motion nanti (kompatibilitas `.mtn` Yuzusoft belum diperiksa).
   Klon KRKRSDL3 (`github.com/krkrsdl3/krkrsdl3`) gagal (meminta login), jadi implementasi `loadDataPack` di sana tidak terbaca.
+
+## Tambahan 3 — hasil log probe S20a (`krkr_console_1.log`, run 2026-12-?? 06:00) dan probe S20b
+**Terbukti dari log:**
+- `patch_append0.xp3` DIMUAT (baris `[k2probe] S20` muncul) → mekanisme pemasangan lewat arsip kecil berfungsi.
+- `typeof Scripts.loadDataPack = Object`: fungsi itu **ada** di fork (hipotesis "tidak ada" salah). Pemanggilan UI sukses (`touchuibar, quickmenu, autoskipmark_pos/img, bgmtitle, chapter, voicebar, phonechat, dialog_jp`), semua mengembalikan Object.
+  Implementasinya tidak ada di `src/` (kemungkinan di `patch.tjs` lepas milik rilis "alyaa ver" — `patch.tjs(1)[messageBox]` muncul di trace — atau pustaka prebuilt). **Perlu `patch.tjs`.**
+- `lllpatch.xp3` TIDAK dimuat di run ini (`title_jp.pbd` → `uipsd.xp3`), jadi uji "tanpa LLLpatch" sudah terjadi: layar tetap kosong → format `KBAD100`/LLLpatch BUKAN penyebab.
+- Game berhenti di `title.ks:35` (`*wait [s]`); hanya layer `primary` dan `fore.base` (px=00000000). `title_jp.pbd` tidak pernah diminta lewat `loadDataPack`.
+- Layar judul dibangun oleh hook `title.loop` → `custom.ks:*title_first` → `*title_common` → `[title_bg]`/`[title_logo]` (custom.ks baris 48, 205-245). title.ks baris 32 menjalankan hook itu, tetapi eksekusi tidak melompat.
+- **Bug nyata kedua:** `Scripts.saveDataPack` **tidak ada** → `saveSystemVariables失敗 : Member "saveDataPack" does not exist` (mis. `datavc.ksd`, juga `mainwindow/gridchain/uistand`).
+  Data sistem (pengaturan, flag baca) tidak pernah tersimpan. Pemanggil: `saveDataPack(berkas, data, opsi)` (opsi mis. `%[compress:1]`), lalu diverifikasi `loadDataPack(berkas)` (`kag.trySafeSaveStruct`).
+- 60 exception probe `k2hbGet` (tertangkap) masih ada; 2 exception lain berasal dari `saveDataPack`.
+
+**Probe S20b (belum dijalankan):** mencatat apakah hook `first.*`/`title.*` terdaftar (hb#2 dan hb#6), membungkus `SystemHook._exec` untuk mencatat tiap pemanggilan hook `first.*`/`title.*`
+(terdefinisi? berapa entri? tipe entri), dan mencatat `findConfigFiles('custom.ks')`. Diuji pada mock di mesin TJS2 repo + sintaks seluruh berkas.
+**Cara baca hasilnya:** `title.loop=tidak` → `custom.ks` tidak berjalan/hook tidak terdaftar; `title.loop=ya` tetapi `_exec(title.loop)` tidak tercatat → hook tidak dijalankan;
+tercatat dan `entri=1 [Object]` tetapi layar tetap kosong → lompatan/`insertTag` yang gagal.
