@@ -1,0 +1,80 @@
+# Sesi S20 (2026-12-20) — performa + alat bantu; akar "tidak ada visual" BELUM ditemukan
+
+Masukan: `KrkrForkLatest.zip`, `krkr_console.log` (27 sesi, UTF-16LE), `LLLpatch.xp3` (patch terjemahan), gejala dari pengguna
+(OPPO A5i; satu game Yuzusoft: masuk judul, tidak ada visual, suara jarang), dan fakta: Arya menjalankan game Yuzusoft **lain** dengan baik, tetapi gagal pada game ini (berkas game-nya sudah dipatch khusus untuk fork).
+
+## Temuan (terbukti dari berkas yang ada)
+- `LLLpatch.xp3` = 101 berkas: `.pbd` (UI/layout, format KBAD100), `uitexts.toml`, `ctxfontprefs.toml`, PNG wajah suara. **Tidak ada skrip TJS.**
+  `.pbd` dan `.toml` di dalamnya sama-sama berawalan `KBAD100\0` (serialisasi mirip MessagePack), bukan enkripsi.
+- Patch TJS yang dipakai di log = `yuzu_default.tjs` di dalam `patch.xp3` (60.340 B, 875 baris; ada S17, S18a–d: shim `Scripts.foreach`, polyfill `hasProperty`,
+  heartbeat `k2hbGet`, `k2selftest`). Ini lebih baru daripada `tests/game/zz_k2patch/` (S17, 38.650 B). `yuzu_default.tjs` yang diunggah terpisah (31.682 B)
+  = berkas ASLI game (identik dengan `data.xp3/main\yuzu_default.tjs`), bukan yang dipatch. Tidak ada tag S19/S19b di berkas TJS mana pun;
+  perubahan S19/S19b ada di engine (C++), dan baris `[miss]` di log membuktikan logger S19b ikut terkompilasi.
+- Run terakhir (2026-12-03 08:51): sampai `title.ks:35`; hanya layer `primary` + `fore.base`; `[motion] draw` hanya dari uji `k2test`, bukan dari game.
+  Ini sama dengan kesimpulan S19: UI judul tidak terbentuk; hook `title.init|start|logo|movie|loop` tidak ketemu definisinya.
+- ±60 exception/run berasal dari probe `k2hbGet` sendiri (membaca member yang tidak ada), bukan dari game. **Koreksi:** `k2hbGet` SUDAH memakai
+  try/catch (hasilnya "n/a"); yang membengkakkan log adalah engine yang mencetak dump VM tiap exception walau tertangkap. Perbaikan yang benar:
+  kurangi dump di engine atau hentikan probe, bukan menambah try/catch.
+- Boot: tabel auto-path dibangun ulang **27×** (total 4.407 ms, maks 606 ms) karena game memasang `.xp3` satu per satu sambil memeriksa `isExistentStorage`.
+- Motion di perangkat: 270–470 ms per frame 1080p (3,5 fps). Perangkat: 8 inti, RAM 3,2 GB.
+- Arya-core: adapter KRKR membungkus KRKRSDL3 (`UPSTREAM.md`), bukan mesin Rust. Menukar core = membuang plugin hasil rekonstruksimu. (Kloning KRKRSDL3 untuk memeriksa dukungan motion gagal: akses ditolak, jadi **tidak diperiksa**.)
+
+## Perubahan kode
+1. `src/core/base/StorageIntf.cpp` — `TVPAddAutoPath` kini menambah entri baru secara bertahap bila tabel sudah terbangun
+   (`TVPScanAutoPathEntry`, dipisah dari `TVPRebuildAutoPathTable`). `tTJSHashTable::Add` menimpa kunci yang sama (yang terakhir menang) dan
+   entri baru selalu ditambahkan di akhir daftar, jadi hasilnya sama dengan rebuild penuh. Gagal apa pun → kembali ke perilaku lama
+   (kosongkan + bangun lazy). Cache pencarian dikosongkan karena nama bisa tertimpa. Log baru: `(info) Auto Path Table extended: +N file(s) ...`.
+   Harapan: 27 rebuild → 1 penuh + 26 tambahan. **Belum diukur di perangkat.**
+2. `src/plugins/motion/MotionRender.h` — loop `blitIcon` dipisah jadi `blitIconRows` (isi loop tidak diubah) + penjadwal multi-thread
+   (chunk 16 baris, `std::atomic`). Awal `min(inti, 4)`; `motion::setRenderThreads(n)` mengubahnya. bbox kecil tetap satu thread.
+   Gagal membuat thread → thread yang ada menyelesaikan semua baris.
+
+## Bukti
+- `tests/tjs_host/blit_parallel_test.sh` (baru, tanpa berkas game): 301 kasus acak (skala, rotasi, flip, di luar layar, opacity, pitch ≠ lebar×4,
+  thread 1/2/3/4/8) → `memcmp` identik dengan `blitIcon` S19 dan jumlah piksel sama; lulus di ASan+UBSan dan ThreadSanitizer; sintaks C++11/C++14 OK.
+- `StorageIntf.cpp`, `motionplayer_stub.cpp`, `motion_test.cpp`, `motion_fuzz.cpp` lolos `g++ -fsyntax-only` terhadap header fork.
+- Sandbox ini hanya 1 inti: **percepatan multi-thread tidak bisa diukur di sini** (53 ms di semua jumlah thread). Angka nyata harus dari log `[motion] draw: ... ms` di perangkat.
+
+## TIDAK terbukti
+- Apa pun di perangkat; build NDK/link; percepatan nyata; bahwa rebuild auto-path berkurang ke 1.
+- Penyebab layar tanpa visual. Butuh skrip game (lihat langkah berikut).
+
+## Alat baru
+- `script/xp3pull.py FOLDER_GAME keluaran.zip` — mengambil hanya `.tjs/.ks/.toml/.csv/.pbd/...` (≤ 2 MB per berkas) dari semua `.xp3`, tanpa gambar/audio. Diuji pada `LLLpatch.xp3` dan `zz_k2patch.xp3`.
+
+## Langkah berikut
+1. Jalankan `xp3pull.py` pada folder game, kirim zip-nya (kecil) bersama `yuzu_default.tjs` terbaru yang dipakai di log.
+2. Cari definisi `syshook` `title.*` dan alur `.pbd`/`.pimg` UI; setelah itu baru perbaikan visual.
+3. ~~Uji game tanpa patch di Arya~~ — **dibatalkan.** Pengguna sudah menyatakan: berkas game yang dipegang sudah diubah khusus untuk fork
+   Kirikiroid2, Arya gagal menjalankannya, dan fork juga belum berhasil menampilkannya. Jadi kegagalan Arya pada game ini **bukan bukti**
+   apa pun tentang dukungan motion KRKRSDL3, dan perbandingan dengan game tanpa patch tidak tersedia. (Arya berhasil pada game Yuzusoft
+   lain; itu tidak menjawab apakah motion didukung.)
+
+## Tambahan (analisis `skrip.zip`, 694 berkas dari 8 arsip)
+- **Urutan muat XP3 (log 08:51):** `data, video, bgm, fgimage, bgimage, scn, image, voice, evimage, uipsd, evimage2, voice2, patch, patch2, lllpatch`.
+  Entri yang terakhir menang → `lllpatch.xp3` mengalahkan `patch.xp3`. Nama kembar: 115. `LLLpatch` menimpa ±88 `.pbd` UI (`title_jp`, `quickmenu`, `window`, `option_*`, ...);
+  `patch.xp3` menimpa `uimain/uistand/uitext/default/yuzu_default/envinit/kagenvironment.tjs`; `patch2.xp3` menimpa `backlog/custom/rendermsgwin.tjs`.
+- **Koreksi hipotesis S19 ("hook `title.*` tidak terdaftar"):** hook ADA. `title.start` didaftarkan `main\uiextra.tjs` (`SystemHook.add`, hanya mereset mode suara),
+  `title.logo` di `sysscn\exroll.tjs` (TIDAK dimuat di run terakhir), `title.loop`/`title.game`/`first.logo` di `main\custom.ks` (`addSysHook`).
+  `title.init`/`title.movie` memang tidak punya penangan. Jadi UI judul tidak dibangun lewat hook-hook itu.
+- **Petunjuk baru (belum terbukti):** UI dibangun `system\uiloader.tjs` → `getExistFileNameAutoExtFill(nama,'pbd')` → **`Scripts.loadDataPack(berkas)`** (dipanggil juga oleh
+  `psdlayer`, `mainwindow`, `uistand`, `voice`, `voicemode`, `gridchain`). Fungsi itu **tidak ada** di source fork (`Scripts` hanya punya execStorage/evalStorage/compileStorage/exec/eval/dump/
+  getTraceString/dumpStringHeap/setCallMissing/getClassNames/getObjectKeys/getObjectCount/foreach) dan tidak ada di `apk_only_identifiers.tsv`. Log tidak mencatat exception terkait (bisa tertelan try/catch).
+- **Dua format `.pbd`:** UI asli di `uipsd.xp3`/`image.xp3` = `TJS/ns0` (59+10), `fgimage`/`patch.xp3` sebagian `TJS/4s0`; `LLLpatch.xp3` = `KBAD100` (88 berkas) dengan NAMA SAMA
+  (mis. `title_jp.pbd`: asli 25.990 B, LLLpatch 14.530 B). `Dictionary.loadStruct` di fork membaca biner via `tTJSBinarySerializer`; pembaca `KBAD100` hanya ada untuk gambar (`LoadPBD.cpp`).
+- **Uji murah:** (1) ganti nama `lllpatch.xp3` sementara → bila UI Jepang muncul, masalahnya format/penanganan `KBAD100`; (2) tambah probe `typeof Scripts.loadDataPack` di `yuzu_default.tjs`.
+- Alat: `script/xp3get.py patch.xp3 nama.tjs -o folder` (ambil berkas tertentu; `--list` untuk daftar isi).
+
+## Tambahan 2 — probe S20a + referensi Arya
+- `patch_S20a/yuzu_default.tjs` = `patch.xp3/yuzu_default.tjs` (S17–S18d) + blok `[k2-S20a]` di awal: mencatat `typeof Scripts.loadDataPack`, membungkus fungsi itu untuk mencatat
+  berkas `.pbd` yang diminta game (maks 60 baris), dan mencatat arsip asal `title_jp/quickmenu/window.pbd` (`Storages.getPlacedPath`). Log berawalan `[k2probe] S20`.
+  Bila `loadDataPack` tidak ada: stub melempar exception yang sama (`Member "loadDataPack" does not exist`); beda hanya untuk kode yang mengecek `typeof` lebih dulu.
+- `patch_S20a/patch_append0.xp3` = XP3 kecil (13.798 B) berisi berkas itu, dibuat `script/xp3make.py`. Diperkirakan dimuat setelah `patch.xp3`/`patch2.xp3` dan sebelum `lllpatch.xp3`
+  (game memeriksa `patch_append0..99.xp3`; `lllpatch.xp3` dimuat setelahnya). Belum diuji di perangkat: jika baris `[k2probe] S20` tidak muncul, arsip ini tidak dimuat.
+- Bukti: blok diuji di mesin TJS2 repo (`tests/tjs_host/work/runner`) pada 3 skenario (loadDataPack ada / tidak ada / melempar) dan seluruh berkas lolos pemeriksaan sintaks (uji negatif terdeteksi).
+  Tiruan di runner tidak sama dengan `Scripts` asli; `typeof` anggota native yang hilang di engine asli diasumsikan sama seperti pada shim `Scripts.foreach` milikmu.
+- **Referensi Arya (dibaca):** Arya/Arya-core tidak punya kode `loadDataPack`, `KBAD100`, `TJS/ns0` atau `.pbd` (grep kosong). Jalur KRKR-nya ±1.100 baris Rust + glue C++ di atas KRKRSDL3 (`KRKRSDL3_SOURCE_DIR` wajib);
+  README menyatakan plugin `.dll`/`.tpm` Windows belum selesai, terverifikasi hanya pada satu game KAG 3.32/Kirikiri 2.32.2. Jadi Arya tidak menjawab soal UI game ini.
+  Yang berguna: `crates/art3m1s-emote` (±5.800 baris Rust: `psb.rs`, `motion.rs`, `player.rs`, `render.rs`) — parser PSB v2–v4, mesh/bezier, stencil mask, blend mode, `meshSyncChild`;
+  README-nya menyebut dicocokkan dengan plugin `emoteplayer` milik KRKRSDL3. Rujukan untuk renderer motion nanti (kompatibilitas `.mtn` Yuzusoft belum diperiksa).
+  Klon KRKRSDL3 (`github.com/krkrsdl3/krkrsdl3`) gagal (meminta login), jadi implementasi `loadDataPack` di sana tidak terbaca.
