@@ -109,3 +109,14 @@ SELALU menggandakan `[` → `[[` dan tidak mengenal atribut `escape` (ekstensi Y
 **Masih ada (tidak diubah):** native yang dipanggil `patch.tjs`/skrip game tetapi tidak ada di `src/`: `Scripts.saveDataPack` (mengembalikan Octet, dipakai `voicemode/gridchain/mainwindow/uistand`),
 `Storages.saveOctet`, `Storages.deleteFile`, `Storages.truncateFile`, `Storages.copyFileNoNormalize`, `Scripts.makeDataPackThumb` (+ fungsi Squirrel `execSQ/forkSQ/...`, tidak dipakai game ini).
 `patch.tjs` mendefinisikan `Scripts.loadDataPack` sendiri (`Dictionary.loadStruct` → `Array.loadStruct` → `evalStorage`); `Dictionary.saveStruct(…,"b")` di fork menulis header `KBAD100`.
+
+## Tambahan 5 — log `krkr_console_4c141e.log` (setelah perbaikan `emb`): intro MULAI, lalu error di custom.ks:117
+**Kemajuan terbukti:** `first.logo=ya title.loop=ya title.game=ya` (hook terdaftar → `custom.ks` berjalan); layar ATTENTION tampil; `[ev storage=yuzulogo.mtn ...]` memuat motion
+(`yuzulogo.mtn` 311.719 B, 14 ikon), `Motion.Player` dipakai game, draw 22–40 ms/frame; kegagalan `perintah=…` tidak ada (`gagal=0`).
+**Error:** `custom.ks(117)` → `affinesourcemotion.tjs: _getOptions`, VM ip=225 `gpd %-4.count` dengan `%-4=(void)`: `_player.variableKeys` mengembalikan void
+(stub: properti "log saja"). Game memakainya untuk menyimpan opsi `ev` (`variables[key] = _player.getVariable(key)`). Dialog "致命的なエラー" lalu logo sisa/`white syslay`
+(`custom.ks:102/127/139`, zorder 30) tidak dihapus → layar putih (dugaan: sisa layer putih akibat urutan logo terhenti).
+**Perbaikan:** `motionplayer_stub.cpp` — `Motion.Player.variableKeys` kini getter tulis-tangan yang mengembalikan Array (kosong bila belum di-set). `g++ -fsyntax-only` lolos. EmotePlayer tetap generik.
+**Belum terbukti:** build NDK; bahwa logo lanjut ke `m2logo.mtn` → `*caution` → judul. Risiko berikutnya (member Player yang dipakai `affinesourcemotion.tjs` tetapi masih "log saja" → void):
+`getPlayingTimelineInfoList` (cabang emote), `getVariable/setVariable`, `getTimelinePlaying`, `getMainTimelineLabelList`, `getLoopTimeline`, `serialize/unserialize`, `setColor`, `tickCount/speed/outline`.
+Catatan: baris `k2test` motion `title_bg` di log berasal dari uji `k2selftest` milik patch, bukan dari game; draw 1080p penuh masih 164–246 ms/frame.

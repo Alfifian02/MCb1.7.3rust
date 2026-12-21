@@ -215,7 +215,7 @@ struct MotionStub {};
 // Properti Player yang NYATA: animating, playing, loopTime, chara, motion (tulis tangan).
 // Properti yang disimpan & dikembalikan apa adanya:
 #define PLAYER_PROPS_LOG(X) \
-	X(debugPrint) X(queuing) X(directEdit) X(selectorEnabled) X(variableKeys) \
+	X(debugPrint) X(queuing) X(directEdit) X(selectorEnabled) \
 	X(tickCount) X(frameTickCount) X(cameraActive) X(stereovisionActive) \
 	X(resourceManager) X(stealthChara) X(stealthMotion) X(defaultSyncActive) \
 	X(defaultTransformOrder) X(outsideFactor) X(syncActive) X(allplaying) \
@@ -224,7 +224,7 @@ struct MotionStub {};
 	X(bustScale) X(hairScale) X(partsScale) X(meshDivisionRatio) X(outline) X(smoothing) \
 	X(speed) X(colorWeight) X(completionType) X(maskMode)
 // Untuk EmotePlayer semua tersimpan (+ `motion`, dibaca game: kosong = tidak ada motion).
-#define PLAYER_PROPS_EMOTE_EXTRA(X) X(animating) X(playing) X(loopTime) X(chara) X(motion)
+#define PLAYER_PROPS_EMOTE_EXTRA(X) X(animating) X(playing) X(loopTime) X(chara) X(motion) X(variableKeys)
 #define PLAYER_PROPS(X) PLAYER_PROPS_LOG(X) PLAYER_PROPS_EMOTE_EXTRA(X)
 
 // Method ResourceManager. Instance (S19: sebelumnya salah terdaftar statis): unload, load, clearCache NYATA;
@@ -262,6 +262,26 @@ PLAYER_METHODS_LOG(DEF_PLAYER_M)
 		logCall("Motion.Player." #name, 1, p, "set"); \
 		{ if (s) s->props[#name] = *p[0]; } return TJS_S_OK; }
 PLAYER_PROPS_LOG(DEF_PLAYER_P)
+
+// [k2-S20] Motion.Player.variableKeys: game (affinesourcemotion.tjs: getOptions/_getOptions, dipanggil kagenvimage.onStore
+// pada tag [ev]) membaca properti ini lalu memakai `.count` dan `[i]` -> HARUS Array, bukan void
+// (log: "Cannot convert the variable type ((void) to Object)" di custom.ks:117). Daftar nama variabel motion belum
+// diekstrak dari PSB, jadi mengembalikan Array kosong; getVariable(key) tidak dipanggil untuk Array kosong.
+static tjs_error TJS_INTF_METHOD pg_variableKeys(tTJSVariant *r, tjs_int n, tTJSVariant **p, MotionPlayerStub *s) {
+	logCall("Motion.Player.variableKeys", 0, p, "get");
+	if (r) {
+		std::map<std::string, tTJSVariant>::iterator it;
+		if (s && (it = s->props.find("variableKeys")) != s->props.end() && it->second.Type() == tvtObject) *r = it->second;
+		else { iTJSDispatch2 *a = TJSCreateArrayObject(); *r = tTJSVariant(a, a); a->Release(); }
+	}
+	return TJS_S_OK;
+}
+static tjs_error TJS_INTF_METHOD ps_variableKeys(tTJSVariant *r, tjs_int n, tTJSVariant **p, MotionPlayerStub *s) {
+	if (n < 1) return TJS_E_BADPARAMCOUNT;
+	logCall("Motion.Player.variableKeys", 1, p, "set");
+	if (s) s->props["variableKeys"] = *p[0];
+	return TJS_S_OK;
+}
 
 // Motion.EmotePlayer: semua logging.
 #define DEF_EMOTE_M(name) \
@@ -579,6 +599,7 @@ NCB_REGISTER_SUBCLASS(MotionPlayerStub) {
 	PLAYER_METHODS_LOG(REG_PLAYER_M)
 	PLAYER_METHODS_REAL(REG_PLAYER_REAL)
 	PLAYER_PROPS_LOG(REG_PLAYER_P)
+	NCB_PROPERTY_RAW_CALLBACK(variableKeys, &pg_variableKeys, &ps_variableKeys, 0);
 	NCB_PROPERTY_RAW_CALLBACK(motion,    &pg_motion,    &ps_motion,    0);
 	NCB_PROPERTY_RAW_CALLBACK(playing,   &pg_playing,   &ps_readonly,  0);
 	NCB_PROPERTY_RAW_CALLBACK(animating, &pg_animating, &ps_readonly,  0);
