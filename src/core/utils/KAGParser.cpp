@@ -10,6 +10,7 @@
 //---------------------------------------------------------------------------
 
 #include "KAGParser.h"
+#include "KAGEmbed.h"
 #include "EventIntf.h"
 namespace TJS { ttstr TJSMapGlobalStringMap(const ttstr & string); }
 
@@ -1416,6 +1417,7 @@ parse_start:
 	static ttstr __storage_name(TJSMapGlobalStringMap(TJS_W("storage")));
 	static ttstr __target_name(TJSMapGlobalStringMap(TJS_W("target")));
 	static ttstr __exp_name(TJSMapGlobalStringMap(TJS_W("exp")));
+static ttstr __escape_name(TJSMapGlobalStringMap(TJS_W("escape")));
 
 	while(true)
 	{
@@ -1847,55 +1849,20 @@ parse_start:
 							TVPExecuteExpression(exp, Owner, &val);
 							exp = val;
 
-							// count '['
-							const tjs_char *p = exp.c_str();
-							tjs_int r_count = 0;
-							while(*p)
+							// [k2-S20] emb: atribut `escape` (ekstensi Yuzu). escape=false -> JANGAN menggandakan '[', sehingga teks seperti
+							// "[call storage='custom.ks']" yang dihasilkan createCallConfigFile() dijalankan sebagai tag, bukan ditampilkan sebagai teks.
+							// Tanpa atribut (atau escape=true/1) perilaku lama (menggandakan '[') tidak berubah.
+							bool escape_bracket = true;
 							{
-								if(*p == TJS_W('[')) r_count++;
-								p++;
-								r_count++;
-							}
-
-							tjs_int curposlen = TJS_strlen(CurLineStr + CurPos);
-							tjs_int finallen = r_count + tagstartpos + curposlen;
-
-							if(ldelim == 0 && !IgnoreCR) finallen++;
-
-							ttstr newbuf;
-
-							tjs_char *d = newbuf.AllocBuffer(finallen + 1);
-
-							TJS_strncpy_s(d, finallen + 1, CurLineStr, tagstartpos);
-							d += tagstartpos;
-
-							// escape '['
-							p = exp.c_str();
-							while(*p)
-							{
-								if(*p == TJS_W('['))
+								tTJSVariant ev;
+								if(TJS_SUCCEEDED(DicObj->PropGet(0, __escape_name.c_str(), __escape_name.GetHint(), &ev, DicObj)) && ev.Type() != tvtVoid)
 								{
-									*d = TJS_W('['); d++;
-									*d = TJS_W('['); d++;
+									ttstr es(ev);
+									if(es == TJS_W("false") || es == TJS_W("0") || es == TJS_W("no") || es == TJS_W("off"))
+										escape_bracket = false;
 								}
-								else
-								{
-									*d = *p; d++;
-								}
-								p++;
 							}
-
-							TJS_strcpy(d, CurLineStr + CurPos);
-
-							if(ldelim == 0 && !IgnoreCR)
-							{
-								d += curposlen;
-								*d = TJS_W('\\'); d++;
-								*d = 0;
-							}
-
-							newbuf.FixLen();
-							LineBuffer = newbuf;
+							LineBuffer = KAGEmbed::Build(CurLineStr, tagstartpos, CurPos, exp, escape_bracket, ldelim == 0 && !IgnoreCR);
 						}
 						else
 						{

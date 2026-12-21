@@ -95,3 +95,17 @@ Masukan: `KrkrForkLatest.zip`, `krkr_console.log` (27 sesi, UTF-16LE), `LLLpatch
 (terdefinisi? berapa entri? tipe entri), dan mencatat `findConfigFiles('custom.ks')`. Diuji pada mock di mesin TJS2 repo + sintaks seluruh berkas.
 **Cara baca hasilnya:** `title.loop=tidak` → `custom.ks` tidak berjalan/hook tidak terdaftar; `title.loop=ya` tetapi `_exec(title.loop)` tidak tercatat → hook tidak dijalankan;
 tercatat dan `entri=1 [Object]` tetapi layar tetap kosong → lompatan/`insertTag` yang gagal.
+
+## Tambahan 4 — AKAR MASALAH layar kosong: `[emb escape=false ...]` (log `krkr_console_7b3c59.log`)
+**Bukti dari log:** probe S20b → `first.init=ya`, tetapi `first.logo=tidak`, `title.loop=tidak`, `title.game=tidak` (semua didaftarkan `custom.ks`), padahal
+`custom.ks ada=1` dan `findConfigFiles('custom.ks').count=1`. Jadi `custom.ks` ditemukan tetapi TIDAK dijalankan.
+**Penyebab:** `first.ks` memuat `custom.ks`, `macro.ks`, `version.ks` dan makro sistem lewat `[emb escape=false exp="createCallConfigFile('custom.ks')"]` /
+`[emb escape=false exp="SystemConfig.systemMacroTexts.join('')"]`. `createCallConfigFile` menghasilkan teks `[call storage='custom.ks']`. `emb` bawaan `KAGParser.cpp`
+SELALU menggandakan `[` → `[[` dan tidak mengenal atribut `escape` (ekstensi Yuzu), sehingga teks itu hanya tampil sebagai teks. Akibatnya `custom.ks` (hook `title.loop` → `*title_first` → `[title_bg]`/`[title_logo]`),
+`macro.ks` dan seluruh makro sistem tidak pernah berjalan: game berhenti di `title.ks:35` dengan layer kosong.
+**Perbaikan:** `src/core/utils/KAGEmbed.h` (baru) + `KAGParser.cpp`: `escape=false|0|no|off` → sisipkan mentah; tanpa atribut / `true` → perilaku lama persis.
+**Bukti:** `tests/tjs_host/kag_emb_test.sh` — 12.002 kasus acak: `escape=true` identik dengan kode inline lama (salinan verbatim), `escape=false` = awalan + teks mentah + sisa baris (+ `\`); `KAGParser.cpp` lolos `g++ -fsyntax-only`.
+**Belum terbukti:** build NDK, dan bahwa layar judul benar-benar muncul. Harapan di log berikutnya (pasang ulang APK; `patch_append0.xp3` S20b boleh tetap): `first.logo=ya title.loop=ya title.game=ya`.
+**Masih ada (tidak diubah):** native yang dipanggil `patch.tjs`/skrip game tetapi tidak ada di `src/`: `Scripts.saveDataPack` (mengembalikan Octet, dipakai `voicemode/gridchain/mainwindow/uistand`),
+`Storages.saveOctet`, `Storages.deleteFile`, `Storages.truncateFile`, `Storages.copyFileNoNormalize`, `Scripts.makeDataPackThumb` (+ fungsi Squirrel `execSQ/forkSQ/...`, tidak dipakai game ini).
+`patch.tjs` mendefinisikan `Scripts.loadDataPack` sendiri (`Dictionary.loadStruct` → `Array.loadStruct` → `evalStorage`); `Dictionary.saveStruct(…,"b")` di fork menulis header `KBAD100`.
