@@ -17,7 +17,7 @@ struct Icon {
 	const psb::Value *v = nullptr;
 	int w = 0, h = 0;
 	double ox = 0, oy = 0;
-	std::vector<uint8_t> pm;          // B,G,R,A, premultiplied: c' = MULDIV255(c, a)
+	std::vector<uint8_t> pm;          // B,G,R,A (setelah penukaran R<->B dari dekode RL), premultiplied: c' = MULDIV255(c, a)
 	bool ready = false, bad = false;
 	std::string why;
 };
@@ -79,6 +79,9 @@ public:
 		if (!px || px->t != psb::Value::Res || !file.resource(px->r, p, n)) { I.bad = true; I.why = "resource piksel tidak ada"; return nullptr; }
 		if (!psb::rlDecode(p, n, (size_t)I.w * I.h * 4, I.pm)) { I.bad = true; I.why = "dekode RL gagal"; I.pm.clear(); return nullptr; }
 		for (size_t k = 0; k < I.pm.size(); k += 4) {
+			// [k2-S20] Piksel tekstur PSB hasil dekode RL berurutan R,G,B,A. Buffer ikon & layer Kirikiri berurutan B,G,R,A,
+			// jadi R dan B DITUKAR di sini (S19 salah menganggapnya sudah B,G,R,A -> merah/biru tertukar: kulit biru, gitar cyan).
+			uint8_t t = I.pm[k]; I.pm[k] = I.pm[k + 2]; I.pm[k + 2] = t;
 			unsigned a = I.pm[k + 3];
 			for (int q = 0; q < 3; q++) { unsigned tmp = I.pm[k + q] * a + 128; I.pm[k + q] = (uint8_t)(((tmp >> 8) + tmp) >> 8); }
 		}

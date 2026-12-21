@@ -120,3 +120,18 @@ SELALU menggandakan `[` → `[[` dan tidak mengenal atribut `escape` (ekstensi Y
 **Belum terbukti:** build NDK; bahwa logo lanjut ke `m2logo.mtn` → `*caution` → judul. Risiko berikutnya (member Player yang dipakai `affinesourcemotion.tjs` tetapi masih "log saja" → void):
 `getPlayingTimelineInfoList` (cabang emote), `getVariable/setVariable`, `getTimelinePlaying`, `getMainTimelineLabelList`, `getLoopTimeline`, `serialize/unserialize`, `setColor`, `tickCount/speed/outline`.
 Catatan: baris `k2test` motion `title_bg` di log berasal dari uji `k2selftest` milik patch, bukan dari game; draw 1080p penuh masih 164–246 ms/frame.
+
+## Tambahan 6 — judul tampil (log `krkr_console_d9427f.log` + 4 foto): posisi bergeser & warna tertukar
+**Kemajuan:** intro Yuzusoft → m2cheeseware → ATTENTION → judul dengan menu → System Setting tampil. UI Jepang memang sengaja dibiarkan.
+**Masalah 1 — posisi (gambar mojok kanan-bawah):** `pr_draw` memakai `root = M(game) * Translate(W/2,H/2)` ("ASUMSI 1"). Log menunjukkan game mengirim
+`setDrawAffineTranslateMatrix(1,0,0,1,960,540)` untuk layer 1920x1080 → matriks game SUDAH memuat translasi ke tengah; penambahan W/2,H/2 menggeser +(960,540).
+Logo Yuzusoft di foto 1 terlihat hanya sebagian di pojok kanan-bawah (pusatnya di ±(1920,1080)), sesuai.
+**Perbaikan:** bila `matSet` → pakai matriks game apa adanya; bila tidak pernah di-set → default `Translate(W/2,H/2)` (perilaku lama).
+**Masalah 2 — warna:** kulit/gitar biru-cyan (foto 2) vs oranye/merah (foto 4) = R dan B tertukar. `Scene::icon()` menganggap hasil `rlDecode` berurutan B,G,R,A, padahal
+data piksel PSB R,G,B,A. **Perbaikan:** tukar byte 0 dan 2 saat dekode (sebelum premultiply). `tests/tjs_host/psbref/mtnref.py` (referensi Python) diubah dari `'raw','BGRA'` ke `'RGBA'` agar konsisten.
+**Bukti:** `blit_parallel_test.sh` tetap lulus (301 kasus, ASan/UBSan/TSan); `motionplayer_stub.cpp`, `motion_test.cpp`, `motion_fuzz.cpp` lolos sintaks. Perbandingan numerik terhadap
+`motion_compare.py` TIDAK dijalankan (butuh berkas `.mtn` game). **Belum terbukti di perangkat.**
+**Catatan:** (a) `k2selftest` di patch memanggil `setDrawAffineTranslateMatrix(1,0,0,1,0,0)` → sekarang titik asal di pojok kiri-atas; nilai piksel uji berubah, bukan bug.
+(b) Offset persis `title_bg` tidak tercatat di log (pencatatan draw dibatasi); animasi `title` mungkin memang mulai dari posisi/zoom berbeda — bandingkan setelah perbaikan.
+(c) Satu exception tertangkap `voiceeffect.tjs: Verb` → `WaveSoundBuffer.StkFreeVerb` tidak ada (efek gema suara); tidak menghalangi, belum diperbaiki.
+(d) Draw 1080p penuh masih 164–246 ms/frame (logo 18–40 ms).

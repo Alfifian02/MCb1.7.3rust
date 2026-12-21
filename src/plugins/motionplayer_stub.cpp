@@ -484,10 +484,14 @@ static tjs_error TJS_INTF_METHOD pr_draw(tTJSVariant *r, tjs_int n, tTJSVariant 
 	}
 	double t0 = msNow();
 	motion::Scene &sc = *s->pb.scene;
-	// matriks akhir = M(game) * Translate(W/2, H/2)   (ASUMSI 1)
+	// [k2-S20] Matriks akhir. ASUMSI 1 (S19: M(game) * Translate(W/2, H/2)) SALAH untuk game: matriks yang dikirim game lewat
+	// setDrawAffineTranslateMatrix SUDAH memuat translasi ke tengah (log: layer 1920x1080 -> (1 0 960 | 0 1 540)); menambah W/2,H/2 lagi
+	// menggeser gambar +(960,540) ke kanan-bawah. Maka bila game memanggil setDrawAffineTranslateMatrix, matriks itu dipakai APA ADANYA;
+	// hanya bila tidak pernah di-set dipakai default Translate(W/2, H/2) (titik asal koordinat motion = tengah kanvas).
 	double cx = sc.W / 2.0, cy = sc.H / 2.0;
 	double m11 = s->mat[0], m12 = s->mat[1], m14 = s->mat[2], m21 = s->mat[3], m22 = s->mat[4], m24 = s->mat[5];
-	motion::Mat root = { { m11, m12, m11 * cx + m12 * cy + m14 }, { m21, m22, m21 * cx + m22 * cy + m24 } };
+	motion::Mat root = { { 1, 0, cx }, { 0, 1, cy } };
+	if (s->matSet) { root[0][0] = m11; root[0][1] = m12; root[0][2] = m14; root[1][0] = m21; root[1][1] = m22; root[1][2] = m24; }
 
 	MotionPlayerStub::Key key;
 	key.sc = &sc; key.label = s->pb.label; key.t = s->pb.evalTime(); key.w = lb.w; key.h = lb.h; key.valid = true;

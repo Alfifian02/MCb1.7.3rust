@@ -38,7 +38,7 @@ class Motion:
     def icon_image(self, key):
         if key not in self._img:
             ic = self.icons[key]
-            self._img[key] = Image.frombytes('RGBA', (ic['width'], ic['height']), rl_decode(ic['pixel'].data()), 'raw', 'BGRA')
+            self._img[key] = Image.frombytes('RGBA', (ic['width'], ic['height']), rl_decode(ic['pixel'].data()), 'raw', 'RGBA')
         return self._img[key], self.icons[key]
 
 DEF = dict(coord=[0, 0, 0], zx=1.0, zy=1.0, angle=0.0, opa=255, ox=0, oy=0)
