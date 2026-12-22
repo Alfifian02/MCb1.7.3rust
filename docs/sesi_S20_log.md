@@ -135,3 +135,49 @@ data piksel PSB R,G,B,A. **Perbaikan:** tukar byte 0 dan 2 saat dekode (sebelum 
 (b) Offset persis `title_bg` tidak tercatat di log (pencatatan draw dibatasi); animasi `title` mungkin memang mulai dari posisi/zoom berbeda — bandingkan setelah perbaikan.
 (c) Satu exception tertangkap `voiceeffect.tjs: Verb` → `WaveSoundBuffer.StkFreeVerb` tidak ada (efek gema suara); tidak menghalangi, belum diperbaiki.
 (d) Draw 1080p penuh masih 164–246 ms/frame (logo 18–40 ms).
+
+## Tambahan 7 — judul tampil dengan warna benar; laporan: logo judul/efek teks hilang, tombol load, PSBFile, logo M2, daun (logs `02da11`, `741e25`)
+**Terbukti:** warna dan posisi benar setelah S20 (foto pengguna). Judul + menu + System Setting tampil.
+- **Error `Member "PSBFile" does not exist` (start.ks:21):** `system\storagedata.tjs` → `StorageData` memuat skenario `<nama>.ks.scn` lewat
+  `if (typeof PSBFile != "Object") Plugins.link("psbfile.dll"); data = new PSBFile(storage); data.root.scenes ...` (juga `root.hash`; tiap scene punya `label` dan `jumplabels`).
+  `Plugins.link` tidak gagal tetapi kelasnya tidak ada. **Perbaikan:** `src/plugins/psbfile_stub.cpp` (kelas global `PSBFile`: `new PSBFile([storage])`, `load(storage)`→bool, `root`→pohon
+  Dictionary/Array/String/int/real/Octet, cache; membuka pembungkus `mdf\0`+zlib) + `motion/PsbToTjs.h` (konverter). CMake mengambil `*.cpp` otomatis.
+  **Bukti:** `psbtotjs_test.sh` (12 pemeriksaan: tipe, int64, UTF-8 Jepang, Dictionary/Array bersarang, batas kedalaman 100) lulus di mesin TJS2 repo; `psbfile_stub.cpp` lolos sintaks.
+  **Belum terbukti:** parsing berkas `.scn` NYATA dan bentuk `root.scenes[i].label/jumplabels` — butuh satu contoh `.scn`.
+- **Logo judul dan latar tombol/efek teks hilang (dugaan kuat):** `system\psdlayer.tjs: loadPIMG` memakai `p = new PSBFile(); p.load(storage); p.root.layers[i]` lalu menamai tiap layer
+  **`psb://<nama pimg lowercase>/<layer_id>.tlg`** dan mengisinya via `Layer.loadImages` → butuh **media penyimpanan `psb://`** (belum ada di fork) yang menyajikan piksel layer sebagai gambar yang
+  dikenali loader `.tlg`. Belum diimplementasi; butuh contoh `.pimg` nyata (mis. `title*.pimg`) untuk memastikan field layer (`layer_id`, `width/height/left/top`, format piksel).
+- **Daun logo bergerak ke arah salah lalu "benar" saat diam:** interpolasi keyframe di `MotionCore.h::frameState` hanya tahu `type==3` (kurva `ccc/zcc/acc`); tipe frame lain dianggap tahan (hold).
+  Saat animasi selesai nilai = keyframe terakhir sehingga tampak benar. Butuh `yuzulogo.mtn` (311 KB) untuk melihat tipe frame/kurva yang dipakai daun.
+- **Logo M2 tidak muncul:** `m2logo.mtn` (canvas 640x480, 38 ikon) dimuat, tetapi pencatatan draw dibatasi sehingga tidak terlihat apakah digambar; kemungkinan fitur yang belum ada (mask/blend/`color`).
+  Butuh `m2logo.mtn` (103 KB).
+- **Garis ungu menyisip:** belum diselidiki (dugaan: mask/stencil atau blend yang belum didukung). Tombol "つづきから" abu-abu: belum ditelusuri; log kedua sesi tidak berisi error penyimpanan
+  (tidak ada aksi simpan); `Scripts.saveDataPack` tetap hilang.
+- Alat: `script/xp3get.py FOLDER_GAME "pola" ... -o keluaran` kini mencari di SEMUA `.xp3` dalam folder, mendukung `*` dan `?`.
+
+## Tambahan 8 — sampel nyata (`sampel.zip`: yuzulogo.mtn, m2logo.mtn, 4 salinan .ks.scn; `title*.pimg` tidak ada)
+**PSBFile diverifikasi pada `.scn` nyata (1,8 MB, 361.754 simpul):** pohon hasil `psb::File` + `PsbToTjs` IDENTIK (md5 bentuk kanonik) dengan pembaca Python untuk ke-6 berkas.
+`root` = {hash, name, outlines, scenes[4]}; scene = {firstLine, label, lines, nexts, postevals, spCount, title, version}. Konversi ±1,0 s di sandbox (-O0); di perangkat belum diukur.
+**Bug parser (diperbaiki):** `.scn` terjemahan (patch2 / LLL) gagal `tipe ukuran`: array uint berelemen 0 byte (tipe 0x0C). `MotionCore.h::uarr` kini menerima ukuran 0..8.
+**Daun logo (diperbaiki):** tanda `ox/oy` terbalik. Titik tumpu = (originX+ox, originY+oy), bukan (originX-ox, originY-oy). Bukti: daun animasi saat diam (t=204) vs logo statis
+(t=215) selisih (-183,-42) px sebelum, ≤1 px sesudah. Lapisan ber-ox/oy=0 tidak terpengaruh. Render bingkai menunjukkan daun berayun dari tangkai kanan.
+**Logo M2 (diperbaiki sebagian):** `dekode RL gagal` pada ikon berpalet 8-bit (dan 2 ikon tanpa kompresi). Kini didukung; logo M2 tergambar. MASIH SALAH: garis hitam & pita merah
+meluber — berkas memakai layer `clip` (type 7, `str_clip`) dan mask (`inheritMask`) yang belum didukung.
+**Warna — koreksi penjelasan:** perilaku (tukar R/B) benar di perangkat, tetapi kemungkinan data PSB B,G,R,A dan layer perangkat membaca R,G,B,A (bukan data PSB R,G,B,A seperti ditulis
+di Tambahan 6). Komentar, penulis `motion_test.cpp`, dan `mtnref.py` diselaraskan.
+**Bukti:** `motion_test` (ASan/UBSan) vs `motion_compare.py` pada berkas nyata: yuzulogo t=90..215 dan m2logo t=20..90 semua OK (selisih rata-rata ≤0,035);
+`blit_parallel_test`, `motion_fuzz`, `psbtotjs_test` lulus; stub lolos sintaks. **Belum terbukti:** build NDK dan tampilan di perangkat.
+**Berikutnya:** `psb://` untuk `.pimg` (logo judul, latar tombol) — perlu daftar nama `.pimg` di game; clip/mask; `Scripts.saveDataPack`.
+
+## Tambahan 9 — tambalan patch game dipindahkan ke engine (disetujui pengguna)
+| Tambalan di `patch.xp3/yuzu_default.tjs` | Keputusan |
+|---|---|
+| S18a shim `Scripts.foreach` | DIBUANG: native `ScriptsForeach.h` sudah benar (`foreach_test.sh` T1-T6 lulus) |
+| S18b `hasProperty(name)` | ke engine: `base/ScriptsHasProperty.h` + `ScriptMgnIntf.cpp` |
+| S17 `ShortCutInitialPadKeyMap=%[]`, `ShortCutProceedingKeyList=[]`, `ShortCutInitialCustomizedKeysTable=%[]` | engine: `Dictionary.assign/assignStruct` dan `Array.assign/assignStruct` menerima sumber void = sumber kosong (hasil sama dgn tambalan). Menyimpang dari TJS asli yang melempar; tipe non-objek lain tetap ditolak |
+| S17e `setMessageHook` kosong | tidak dipindahkan: `windowEx_shim.cpp` sudah menyediakan; uji bersih akan memastikan (exgamepad.tjs) |
+| S17/S18c/S18d/S20 probe & uji mandiri | dibuang |
+**Bukti:** `engine_shims_test.sh` (kelas, dictionary, assign void, assign normal, tipe int tetap ditolak) lulus; `ScriptMgnIntf.cpp` lolos sintaks. Belum diuji di perangkat.
+**Uji bersih:** `bersih/patch_append0.xp3` = `yuzu_default.tjs` ASLI (identik `data.xp3/main\yuzu_default.tjs`), menimpa versi bertambalan di `patch.xp3`. Hapus `zz_k2patch.xp3`.
+**Koreksi:** `daftar_pimg.txt` → semua `.pimg` adalah CG (`evimage`, `evimage2`, 3 di `patch.xp3`), BUKAN UI. Dugaan "logo judul/efek tombol butuh `psb://`" (Tambahan 7) salah untuk judul.
+`psb://` tetap diperlukan untuk CG adegan. Sumber logo judul (`[title_logo show]`) belum diketahui.

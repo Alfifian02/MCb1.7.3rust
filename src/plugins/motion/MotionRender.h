@@ -17,7 +17,7 @@ struct Icon {
 	const psb::Value *v = nullptr;
 	int w = 0, h = 0;
 	double ox = 0, oy = 0;
-	std::vector<uint8_t> pm;          // B,G,R,A (setelah penukaran R<->B dari dekode RL), premultiplied: c' = MULDIV255(c, a)
+	std::vector<uint8_t> pm;          // R,G,B,A (B<->R sudah ditukar dari data PSB), premultiplied: c' = MULDIV255(c, a)
 	bool ready = false, bad = false;
 	std::string why;
 };
@@ -77,10 +77,29 @@ public:
 		const uint8_t *p = nullptr; size_t n = 0;
 		if (I.w <= 0 || I.h <= 0 || (size_t)I.w * (size_t)I.h > (size_t)64 * 1024 * 1024) { I.bad = true; I.why = "ukuran ikon tidak wajar"; return nullptr; }
 		if (!px || px->t != psb::Value::Res || !file.resource(px->r, p, n)) { I.bad = true; I.why = "resource piksel tidak ada"; return nullptr; }
-		if (!psb::rlDecode(p, n, (size_t)I.w * I.h * 4, I.pm)) { I.bad = true; I.why = "dekode RL gagal"; I.pm.clear(); return nullptr; }
+		// [k2-S20] Dua bentuk tekstur: RGBA8 (4 byte/piksel) atau berpalet ('pal': 256 entri RGBA, piksel = indeks 1 byte; m2logo.mtn).
+		// Keduanya bisa RL atau tanpa 'compress' (data mentah).
+		const size_t count = (size_t)I.w * (size_t)I.h;
+		const bool rl = cmp && cmp->t == psb::Value::Str;
+		const psb::Value *pal = I.v->get("pal");
+		if (pal && pal->t == psb::Value::Res) {
+			const uint8_t *pp = nullptr; size_t pn = 0;
+			if (!file.resource(pal->r, pp, pn) || pn < 4 || pn % 4) { I.bad = true; I.why = "palet tidak valid"; return nullptr; }
+			std::vector<uint8_t> idx;
+			if (rl) { if (!psb::rlDecode(p, n, count, idx, 1)) { I.bad = true; I.why = "dekode RL (palet) gagal"; return nullptr; } }
+			else { if (n < count) { I.bad = true; I.why = "data indeks kurang"; return nullptr; } idx.assign(p, p + count); }
+			I.pm.assign(count * 4, 0);
+			for (size_t k = 0; k < count; k++) { size_t c = (size_t)idx[k] * 4; if (c + 4 <= pn) for (int q = 0; q < 4; q++) I.pm[k * 4 + q] = pp[c + q]; }
+		} else if (rl) {
+			if (!psb::rlDecode(p, n, count * 4, I.pm)) { I.bad = true; I.why = "dekode RL gagal"; I.pm.clear(); return nullptr; }
+		} else {
+			if (n < count * 4) { I.bad = true; I.why = "data piksel kurang"; return nullptr; }
+			I.pm.assign(p, p + count * 4);
+		}
 		for (size_t k = 0; k < I.pm.size(); k += 4) {
-			// [k2-S20] Piksel tekstur PSB hasil dekode RL berurutan R,G,B,A. Buffer ikon & layer Kirikiri berurutan B,G,R,A,
-			// jadi R dan B DITUKAR di sini (S19 salah menganggapnya sudah B,G,R,A -> merah/biru tertukar: kulit biru, gitar cyan).
+			// [k2-S20] Data tekstur PSB berurutan B,G,R,A, tetapi layer yang tampil di perangkat (fork Android) memperlakukan byte sebagai
+			// R,G,B,A: tanpa penukaran, merah/biru tertukar di layar (foto perangkat: kulit biru, gitar cyan; setelah ditukar: benar).
+			// Jadi R dan B DITUKAR di sini. Akibatnya buffer ikon/kanvas motion berurutan R,G,B,A (uji host motion_test menulisnya apa adanya).
 			uint8_t t = I.pm[k]; I.pm[k] = I.pm[k + 2]; I.pm[k + 2] = t;
 			unsigned a = I.pm[k + 3];
 			for (int q = 0; q < 3; q++) { unsigned tmp = I.pm[k + q] * a + 128; I.pm[k + q] = (uint8_t)(((tmp >> 8) + tmp) >> 8); }

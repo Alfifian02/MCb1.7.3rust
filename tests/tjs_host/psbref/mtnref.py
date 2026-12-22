@@ -38,7 +38,12 @@ class Motion:
     def icon_image(self, key):
         if key not in self._img:
             ic = self.icons[key]
-            self._img[key] = Image.frombytes('RGBA', (ic['width'], ic['height']), rl_decode(ic['pixel'].data()), 'raw', 'RGBA')
+            raw = ic['pixel'].data(); rl = ic.get('compress') == 'RL'   # [k2-S20] palet 8-bit dan data tanpa kompresi
+            if 'pal' in ic:
+                pal = ic['pal'].data(); idx = rl_decode(raw, 1) if rl else raw
+                raw = b''.join(pal[i*4:i*4+4] for i in idx[:ic['width']*ic['height']])
+            elif rl: raw = rl_decode(raw)
+            self._img[key] = Image.frombytes('RGBA', (ic['width'], ic['height']), bytes(raw), 'raw', 'BGRA')
         return self._img[key], self.icons[key]
 
 DEF = dict(coord=[0, 0, 0], zx=1.0, zy=1.0, angle=0.0, opa=255, ox=0, oy=0)
@@ -89,7 +94,7 @@ def render(mo, motion, t, canvas=None, skip_types=(12,)):
             im, ic = mo.icon_image(src)
             ox, oy = ic['originX'] + st.get('ox', 0) * 0, ic['originY'] + 0
             # piksel ikon p -> kanvas: M * (p - origin)
-            T = mat_mul(M, [[1, 0, -(ic['originX'] - st.get('ox', 0))], [0, 1, -(ic['originY'] - st.get('oy', 0))]])
+            T = mat_mul(M, [[1, 0, -(ic['originX'] + st.get('ox', 0))], [0, 1, -(ic['originY'] + st.get('oy', 0))]])  # [k2-S20] tanda ox/oy (lihat MotionCore.h)
             a, b, tx = T[0]; c, d, ty = T[1]
             det = a*d - b*c
             if abs(det) > 1e-9:

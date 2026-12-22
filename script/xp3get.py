@@ -2,9 +2,11 @@
 # xp3get.py -- ambil SATU atau beberapa berkas dari sebuah XP3 (mis. yuzu_default.tjs dari patch.xp3).
 # Pakai:  python3 script/xp3get.py patch.xp3 yuzu_default.tjs [lagi.tjs ...] [-o FOLDER_KELUARAN]
 #         python3 script/xp3get.py patch.xp3 --list          (daftar isi)
+#         python3 script/xp3get.py FOLDER_GAME "yuzulogo.mtn" "m2logo.mtn" "*.scn" -o keluaran    (FOLDER = cari di SEMUA .xp3 di dalamnya)
+# Nama boleh memakai karakter pengganti * dan ? (mis. "title*.pimg"). Berkas > 64 MB dilewati kecuali --big.
 # Nama dicocokkan tanpa memperhatikan huruf besar/kecil dan tanpa folder ("main\yuzu_default.tjs" cocok dengan "yuzu_default.tjs").
 # Bila nama yang sama ada lebih dari satu kali, semuanya diambil dan diberi akhiran _1, _2, ...
-import os, re, struct, sys, zlib
+import fnmatch, os, re, struct, sys, zlib
 
 def read_index(f):
     f.seek(0)
@@ -44,23 +46,40 @@ def base(n): return re.split(r'[\\/>]', n)[-1].lower()
 
 def main(a):
     if len(a) < 2: print(__doc__); return 2
-    path = a[0]; out = '.'; names = []; lst = False; i = 1
+    path = a[0]; out = '.'; names = []; lst = False; big = False; i = 1
     while i < len(a):
         if a[i] == '-o': out = a[i+1]; i += 2
         elif a[i] == '--list': lst = True; i += 1
+        elif a[i] == '--big': big = True; i += 1
         else: names.append(a[i]); i += 1
-    with open(path, 'rb') as f:
-        ents = parse(read_index(f))
-        if lst:
-            for e in ents: print(e['osz'], e['name'])
-            print(len(ents), 'berkas'); return 0
-        os.makedirs(out, exist_ok=True); miss = 0
-        for want in names:
-            hit = [e for e in ents if base(e['name']) == base(want)]
-            if not hit: print("TIDAK ADA:", want); miss += 1; continue
-            for k, e in enumerate(hit):
-                fn = base(e['name']) if len(hit) == 1 else "%s_%d%s" % (os.path.splitext(base(e['name']))[0], k + 1, os.path.splitext(base(e['name']))[1])
-                dst = os.path.join(out, fn); open(dst, 'wb').write(extract(f, e)); print("ok:", e['name'], "->", dst, e['osz'], "byte")
-        return 1 if miss else 0
+    archives = [path]
+    if os.path.isdir(path):
+        archives = sorted(os.path.join(path, n) for n in os.listdir(path) if n.lower().endswith('.xp3'))
+        if not archives: print("tidak ada .xp3 di folder itu"); return 1
+    os.makedirs(out, exist_ok=True) if not lst else None
+    found = {w: 0 for w in names}; rc = 0
+    for arc in archives:
+        try:
+            with open(arc, 'rb') as f:
+                ents = parse(read_index(f))
+                if lst:
+                    print("==", os.path.basename(arc))
+                    for e in ents: print(e['osz'], e['name'])
+                    print(len(ents), 'berkas'); continue
+                for want in names:
+                    pat = base(want)
+                    hit = [e for e in ents if fnmatch.fnmatchcase(base(e['name']), pat)]
+                    for k, e in enumerate(hit):
+                        if e['osz'] > 64 * 1048576 and not big:
+                            print("DILEWATI (>64 MB, pakai --big):", os.path.basename(arc), e['name'], e['osz']); continue
+                        stem, ext = os.path.splitext(base(e['name']))
+                        fn = os.path.basename(e['name']) if len(archives) == 1 and len(hit) == 1 else "%s__%s%s" % (stem, os.path.splitext(os.path.basename(arc))[0], ext if len(hit) == 1 else "_%d%s" % (k + 1, ext))
+                        dst = os.path.join(out, fn); open(dst, 'wb').write(extract(f, e)); found[want] += 1
+                        print("ok:", os.path.basename(arc), e['name'], "->", dst, e['osz'], "byte")
+        except Exception as ex:
+            print("DILEWATI arsip %s: %s" % (os.path.basename(arc), ex))
+    for w, c in found.items():
+        if not lst and c == 0: print("TIDAK ADA:", w); rc = 1
+    return rc
 
 if __name__ == '__main__': sys.exit(main(sys.argv[1:]))

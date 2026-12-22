@@ -749,6 +749,8 @@ TJS_BEGIN_NATIVE_METHOD_DECL(/* func.name */assign)
 	if(numparams < 1) return TJS_E_BADPARAMCOUNT;
 
 	((tTJSArrayObject*)objthis)->Clear(ni);
+	// [k2-S20] sumber void = sumber kosong (keybinder.tjs memberi nilai SystemConfig yang tidak pernah diisi)
+	if(param[0]->Type() == tvtVoid) return TJS_S_OK;
 
 	tTJSVariantClosure clo = param[0]->AsObjectClosureNoAddRef();
 	if(clo.ObjThis)
@@ -768,6 +770,8 @@ TJS_BEGIN_NATIVE_METHOD_DECL(/* func.name */assignStruct)
 	if(numparams < 1) return TJS_E_BADPARAMCOUNT;
 
 	((tTJSArrayObject*)objthis)->Clear(ni);
+	// [k2-S20] sumber void = sumber kosong (keybinder.tjs memberi nilai SystemConfig yang tidak pernah diisi)
+	if(param[0]->Type() == tvtVoid) return TJS_S_OK;
 	std::vector<iTJSDispatch2 *> stack;
 
 	tTJSVariantClosure clo = param[0]->AsObjectClosureNoAddRef();

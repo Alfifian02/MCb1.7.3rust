@@ -37,7 +37,7 @@ int main(int argc, char **argv) {
 		if (st[1]) { printf("ikon gagal: %s\n", err.c_str()); return 1; }
 		char path[512]; snprintf(path, sizeof path, "%s/t_%g.raw", argv[4], t);
 		std::vector<uint8_t> rgb((size_t)W * H * 3);
-		for (size_t k = 0; k < (size_t)W * H; k++) { rgb[k*3] = canvas[k*4+2]; rgb[k*3+1] = canvas[k*4+1]; rgb[k*3+2] = canvas[k*4]; }
+		for (size_t k = 0; k < (size_t)W * H; k++) { rgb[k*3] = canvas[k*4]; rgb[k*3+1] = canvas[k*4+1]; rgb[k*3+2] = canvas[k*4+2];   /* [k2-S20] kanvas berurutan R,G,B,A (lihat Scene::icon) */ }
 		FILE *o = fopen(path, "wb"); fwrite(rgb.data(), 1, rgb.size(), o); fclose(o);
 		{   // jalur cache glue (render ke buffer transparan lalu composite di atas kanvas) harus sama dengan render langsung
 			std::vector<uint8_t> tr((size_t)W * H * 4, 0), over((size_t)W * H * 4);

@@ -15,6 +15,7 @@
 #include "tjsDebug.h"
 #include "tjsArray.h"
 #include "ScriptMgnIntf.h"
+#include "ScriptsHasProperty.h"
 #include "StorageIntf.h"
 #include "DebugIntf.h"
 #include "WindowIntf.h"
@@ -506,6 +507,7 @@ void TVPInitScriptEngine()
 
 	/* classes */
 	REGISTER_OBJECT(Debug, TVPCreateNativeClass_Debug());
+	TVPScriptsHasProperty::Register(global); // [k2-S20] hasProperty(name)
 	REGISTER_OBJECT(Font, TVPCreateNativeClass_Font());
 	REGISTER_OBJECT(Layer, TVPCreateNativeClass_Layer());
 	REGISTER_OBJECT(CDDASoundBuffer, TVPCreateNativeClass_CDDASoundBuffer());

@@ -42,12 +42,19 @@ class File {
 	size_t uarr(size_t pos, std::vector<uint32_t> &out) {
 		out.clear();
 		if (!inRange(pos, 1)) { fail("array uint"); return pos; }
+		// [k2-S20] Ukuran hitung/elemen 0..8 byte (bukan 1..4): penulis PSB memakai ukuran minimum, sehingga array yang semua nilainya 0
+		// (mis. satu kunci berid 0) bertipe 0x0C = elemen 0 byte. .scn terjemahan (patch2/LLL) memakainya -> sebelumnya gagal "tipe ukuran".
 		int ct = (int)buf_[pos] - 0x0C; pos++;
-		if (ct < 1 || ct > 4) { fail("tipe hitung"); return pos; }
+		if (ct < 0 || ct > 8) { fail("tipe hitung"); return pos; }
 		uint64_t cnt = rdu(pos, ct); pos += ct;
 		if (!inRange(pos, 1)) { fail("array uint"); return pos; }
 		int es = (int)buf_[pos] - 0x0C; pos++;
-		if (es < 1 || es > 4) { fail("tipe ukuran"); return pos; }
+		if (es < 0 || es > 8) { fail("tipe ukuran"); return pos; }
+		if (es == 0) {
+			if (cnt > (1u << 24)) { fail("hitung terlalu besar"); return pos; }
+			out.assign((size_t)cnt, 0);
+			return pos;
+		}
 		if (cnt > (buf_.size() - pos) / es) { fail("hitung terlalu besar"); return pos; }
 		out.resize((size_t)cnt);
 		for (size_t k = 0; k < cnt; k++) out[k] = (uint32_t)rdu(pos + k * es, es);
@@ -152,21 +159,22 @@ public:
 };
 
 // Dekoder tekstur "RL": kontrol bit7 -> ulang piksel berikutnya (b&0x7f)+3 kali; selain itu b+1 piksel literal. 4 byte/piksel (B,G,R,A).
-inline bool rlDecode(const uint8_t *src, size_t n, size_t expectBytes, std::vector<uint8_t> &out) {
+// unit = ukuran satu piksel dalam byte: 4 (RGBA8) atau 1 (indeks palet 8 bit).  [k2-S20]
+inline bool rlDecode(const uint8_t *src, size_t n, size_t expectBytes, std::vector<uint8_t> &out, size_t unit = 4) {
 	out.clear(); out.reserve(expectBytes);
 	size_t i = 0;
 	while (i < n) {
 		uint8_t b = src[i++];
 		if (b & 0x80) {
 			size_t ln = (size_t)(b & 0x7f) + 3;
-			if (n - i < 4) return false;
-			if (out.size() + ln * 4 > expectBytes) return false;
-			for (size_t k = 0; k < ln; k++) out.insert(out.end(), src + i, src + i + 4);
-			i += 4;
+			if (n - i < unit) return false;
+			if (out.size() + ln * unit > expectBytes) return false;
+			for (size_t k = 0; k < ln; k++) out.insert(out.end(), src + i, src + i + unit);
+			i += unit;
 		} else {
 			size_t ln = (size_t)b + 1;
-			if (n - i < ln * 4 || out.size() + ln * 4 > expectBytes) return false;
-			out.insert(out.end(), src + i, src + i + ln * 4); i += ln * 4;
+			if (n - i < ln * unit || out.size() + ln * unit > expectBytes) return false;
+			out.insert(out.end(), src + i, src + i + ln * unit); i += ln * unit;
 		}
 	}
 	return out.size() == expectBytes;
@@ -274,7 +282,10 @@ void collect(const psb::Value &layers, double t, const Mat origin, IconOrigin ic
 				double ox, oy;
 				if (io(st.src, ox, oy)) {
 					DrawCmd d; d.src = st.src;
-					Mat T = {{1, 0, -(ox - st.ox)}, {0, 1, -(oy - st.oy)}};
+					// [k2-S20] Titik tumpu gambar pada ikon = (originX + ox, originY + oy). S19 memakai (originX - ox, originY - oy): salah tanda.
+					// Bukti (yuzulogo.mtn, daun yuzu_ha: ikon 186x56, origin 93,28, ox/oy 91,21): posisi daun animasi saat diam (t=204) harus sama dengan
+					// logo statis penuh (t=215); selisih terukur (-183,-42) px = pergeseran tepat akibat tanda ini. Lemon (ox=oy=0) tidak terpengaruh.
+					Mat T = {{1, 0, -(ox + st.ox)}, {0, 1, -(oy + st.oy)}};
 					matMul(M, T, d.m); d.opacity = opa; d.bm = st.bm; out.push_back(d);
 				}
 			}
