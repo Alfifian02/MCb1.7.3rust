@@ -13,6 +13,7 @@
 #include "tjsDictionary.h"
 #include "textrender/TextLayout.h"
 #include "DebugIntf.h"
+#include "tjsDebug.h"
 #include <map>
 #include <string>
 
@@ -85,7 +86,7 @@ static tjs_error TJS_INTF_METHOD tr_setRenderSize(tTJSVariant *, tjs_int n, tTJS
 static tjs_error TJS_INTF_METHOD tr_setOption(tTJSVariant *, tjs_int n, tTJSVariant **p, iTJSDispatch2 *objthis) {
 	GET_SELF; if (n >= 1) s->readConfig(*p[0]); return TJS_S_OK;
 }
-static tjs_error TJS_INTF_METHOD tr_clear(tTJSVariant *, tjs_int, tTJSVariant **, iTJSDispatch2 *objthis) { GET_SELF; if (s->count()) TVPAddLog(ttstr(TJS_W("[k2text] clear obj=")) + ttstr((tjs_int)((tjs_uintptr_t)s & 0xFFFFF)) + TJS_W(" huruf=") + ttstr(s->count())); s->layout.clear(); s->over = false; s->step = 0; return TJS_S_OK; }
+static tjs_error TJS_INTF_METHOD tr_clear(tTJSVariant *, tjs_int, tTJSVariant **, iTJSDispatch2 *objthis) { GET_SELF; if (s->count()) TVPAddLog(ttstr(TJS_W("[k2text] clear obj=")) + ttstr((tjs_int)((tjs_uintptr_t)s & 0xFFFFF)) + TJS_W(" huruf=") + ttstr(s->count())); if (s->opt.height > 500 && s->count()) TVPAddLog(ttstr(TJS_W("[k2text] pemanggil clear: ")) + TJSGetStackTraceString(12, TJS_W(" <- "))); s->layout.clear(); s->over = false; s->step = 0; return TJS_S_OK; }
 static tjs_error TJS_INTF_METHOD tr_setFont(tTJSVariant *, tjs_int n, tTJSVariant **p, iTJSDispatch2 *objthis) {
 	GET_SELF; tTJSVariant v;
 	if (n >= 1 && p[0]->Type() == tvtObject && getMember(p[0]->AsObjectNoAddRef(), TJS_W("face"), v)) s->fontFace = ttstr(v).c_str();
