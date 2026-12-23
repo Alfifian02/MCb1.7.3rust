@@ -1,0 +1,28 @@
+var fails = 0;
+function check(n, c) { if (!c) { fails++; out("CHECK FAIL " + n); } }
+class MockFont { var height = 24, face = "x", bold = 0, italic = 0, angle = 0; function getTextWidth(t) { return t.length * 10; } }
+var kag = %[ autoIndent: 0, languageType: 0, getLangInfo: function(e, k, l) { return e[k]; }, getLanguageFont: function(l) { return "LangFace"; } ];
+var r = new LangRender(kag);
+r.setFont(new MockFont()); r.setRenderSize(400, 200);
+r.render(%[ text: "%n;Halo dunia, ini dialog uji." ], 30, 0);
+var c = r.getCharacters(0, 0);
+
+check("chars", c.count > 10); check("delay", c[0].delay == 0 && c[2].delay == 60); check("cw", c[0].cw == 10);
+check("count", r.renderCount == c.count); check("total", r.renderDelay == c.count * 30);
+check("show", r.calcShowCount(0) == 1 && r.calcShowCount(95) == 4); check("keywait", r.getKeyWait().count == 0);
+check("over", !r.renderOver); check("face", c[0].face == "LangFace");
+r.clear(); r._mainLangFontScale = 2.0; r.render(%[ text: "ab" ], 0, 0);
+check("scale", r.fontScale == 2.0 && r.getCharacters(0,0)[0].size == 48); check("instant", r.renderDelay == 0);
+r._mainLangFontScale = 1.0; r.setFontScale(1.0); r.vertical = 0; r.resetStyle(); r.resetFont(); r.newline();
+r.defaultFontSize = 30; r.defaultLineSpacing = 6; check("rw", r.defaultFontSize == 30 && r.defaultLineSpacing == 6 && r._TextRenderBase.defaultFontSize == 30);
+// bahasa ganda (jalur newline + resetStyle)
+kag.subLanguageType = 1; r.clear(); r.render(%[ text: "dua" ], 1, 0);
+var d = r.getCharacters(0,0); 
+check("dual", d.count == 6 && d[3].y > d[0].y); check("renderText", r.renderText == "dua\ndua");
+// pola backlog
+var t = new TextRender(); t.setFont(new MockFont()); t.setOption(%[ vertical: 0 ]); t.setRenderSize(50, 20);
+t.setDefault(%[ align: 1, valign: 0 ]); check("align", t.defaultAlign == 1 && t.defaultValign == 0);
+t.render(50, 20, new MockFont(), "satu dua tiga empat", 0, void, 0, 0, 0); check("overflow", t.renderOver);
+var target = %[ drawText: function(*) {}, font: new MockFont() ];
+t.redraw(target, 0, 0); check("rect", t.getRect().width > 0);
+out("SELESAI gagal=" + fails);

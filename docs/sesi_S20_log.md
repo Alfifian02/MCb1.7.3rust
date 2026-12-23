@@ -191,3 +191,8 @@ di Tambahan 6). Komentar, penulis `motion_test.cpp`, dan `mtnref.py` diselaraska
 - **Motion patah-patah:** log median 52 ms/frame (1080p), maks 230 ms. Ditambah jalur cepat translasi bulat di `MotionRender.h` (bit-identik, 361 kasus; host: 43,9 -> 2,7 ms untuk ikon layar penuh).
   Hanya menolong lapisan tanpa skala/rotasi/pecahan; dampak di perangkat belum diukur.
 - Belum ditangani: tombol load di judul, garis ungu, efek teks menu judul, `Scripts.saveDataPack`, clip/mask.
+
+## S21 — TextRenderBase dilengkapi (dipindai dari semua skrip pemakai)
+- Ditambah: fontScale, vertical, default{Face,FontSize,LineSpacing,RubySize,ChColor,Align,Valign}, setFont, resetFont, resetStyle, newline, calcShowCount, getKeyWait, renderOver/Count/Delay/Text; per karakter `delay`, `cw`, `vertical`.
+- Uji host: `tests/tjs_host/textrender_real_test.sh textrender.tjs langrender.tjs` (bytecode asli, ncbind TIRUAN) LULUS. Jalur MsgwinRender (rendermsgwin) dan backlog asli TIDAK diuji.
+- Asumsi: diff = ms/huruf; all = total ms; valign -1/0/1. Belum: tulis vertikal, tunggu-klik di tengah teks (getKeyWait selalu kosong), link, graph.
