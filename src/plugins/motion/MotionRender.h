@@ -2,7 +2,7 @@
 // dan rasterizer ikon ke buffer BGRA (urutan byte B,G,R,A = ARGB native TVP, little-endian).
 // Rasterizer meniru aritmetika Pillow (bilinear pada piksel PREMULTIPLIED, un-premultiply, alpha_composite integer 7-bit)
 // sehingga bisa diuji golden terhadap psbtools/mtnref.py (tests/tjs_host/motion_test.sh).
-// Belum ada: mask/stencil (layer tipe 12), mode blend `bm`, `color` (tint), mesh/bezier patch, variable/parameter, emote.
+// Sub-motion (layer tipe 3) didukung. Belum ada: clip (tipe 7), mask/stencil (tipe 12), mode blend `bm`, `color` (tint), mesh/bezier patch, variable/parameter, emote.
 #ifndef TVP_MOTIONRENDER_H
 #define TVP_MOTIONRENDER_H
 #include "MotionCore.h"
@@ -327,7 +327,18 @@ inline void renderPlayback(Playback &pb, const Mat root, uint8_t *dst, int dw, i
 	Scene &sc = *pb.scene;
 	std::vector<DrawCmd> cmds;
 	auto io = [&](const std::string &s, double &ox, double &oy) { return sc.iconOrigin(s, ox, oy); };
-	collect(*pb.layers, pb.evalTime(), root, io, cmds);
+	SubMotion sub = [&](const std::string &src, double &last) -> const psb::Value * {   // "motion/<objek>/<motion>"
+		size_t a = src.find('/'), b = a == std::string::npos ? a : src.find('/', a + 1);
+		if (b == std::string::npos || src.compare(0, a, "motion") != 0) return nullptr;
+		const psb::Value *o = sc.file.root.get("object");
+		o = o ? o->get(src.substr(a + 1, b - a - 1).c_str()) : nullptr;
+		o = o ? o->get("motion") : nullptr;
+		o = o ? o->get(src.substr(b + 1).c_str()) : nullptr;
+		if (!o) return nullptr;
+		last = numOr(o, "lastTime", 0);
+		return o->get("layer");
+	};
+	collect(*pb.layers, pb.evalTime(), root, io, cmds, 32, sub);
 	size_t bad = 0, px = 0;
 	for (size_t c = 0; c < cmds.size(); c++) {
 		Icon *I = sc.icon(cmds[c].src);

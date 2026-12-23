@@ -124,8 +124,8 @@ tTJS::tTJS()
 	if(TJSEnableDebugMode)
 	{
 		TJSAddRefObjectHashMap();
-		TJSAddRefStackTracer();
 	}
+	TJSAddRefStackTracer(); // SEMENTARA (diagnosis mode novel): jejak pemanggil; kembalikan ke dalam if
 
 	// create script cache object
 	Cache = new tTJSScriptCache(this);

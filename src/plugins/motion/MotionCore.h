@@ -7,6 +7,8 @@
 #include <cstddef>
 #include <cmath>
 #include <string>
+#include <algorithm>
+#include <functional>
 #include <vector>
 #include <map>
 #include <utility>
@@ -206,7 +208,9 @@ inline double bezier(const psb::Value *curve, double u) {
 	return B(y, (lo + hi) / 2);
 }
 
-struct State { double coord[3] = {0, 0, 0}, zx = 1, zy = 1, angle = 0, opa = 255, ox = 0, oy = 0; std::string src; bool hasSrc = false; int bm = 0; };
+struct State { double coord[3] = {0, 0, 0}, zx = 1, zy = 1, angle = 0, opa = 255, ox = 0, oy = 0; std::string src; bool hasSrc = false; int bm = 0; double srcStart = 0, srcOffset = 0; };
+// Pencari sub-motion untuk layer tipe 3 (src "motion/<objek>/<motion>"): kembalikan daftar layer + lastTime.
+typedef std::function<const psb::Value *(const std::string &src, double &lastTime)> SubMotion;
 
 inline double numOr(const psb::Value *c, const char *k, double def) { const psb::Value *v = c ? c->get(k) : nullptr; return (v && v->isNum()) ? v->num() : def; }
 inline void coordOf(const psb::Value *c, double out[3]) {
@@ -231,6 +235,7 @@ inline bool frameState(const psb::Value &layer, double t, State &st) {
 	st.zx = numOr(c, "zx", 1.0); st.zy = numOr(c, "zy", 1.0); st.angle = numOr(c, "angle", 0.0); st.opa = numOr(c, "opa", 255);
 	st.ox = numOr(c, "ox", 0); st.oy = numOr(c, "oy", 0); st.bm = (int)numOr(c, "bm", 0);
 	const psb::Value *s = c->get("src"); if (s && s->t == psb::Value::Str) { st.src = s->s; st.hasSrc = true; }
+	const psb::Value *tm0 = fr.get("time"); st.srcStart = tm0 ? tm0->num() : 0; st.srcOffset = numOr(c->get("motion"), "timeOffset", 0);
 	const psb::Value *ft = fr.get("type");
 	if (ft && ft->integer() == 3 && (size_t)idx + 1 < fl->a.size()) {
 		const psb::Value &nx = fl->a[idx + 1]; const psb::Value *nc = nx.get("content");
@@ -268,9 +273,9 @@ struct DrawCmd {
 // Kumpulkan perintah gambar (bawah -> atas) untuk satu motion pada waktu t. `origin` = pemetaan koordinat motion ke kanvas
 // (mis. translasi ke tengah layar). `iconOrigin(src, &ox, &oy)` memberi titik tumpu ikon; false = ikon tidak ada (dilewati).
 template <class IconOrigin>
-void collect(const psb::Value &layers, double t, const Mat origin, IconOrigin iconOrigin, std::vector<DrawCmd> &out, int depthLimit = 32) {
+void collect(const psb::Value &layers, double t, const Mat origin, IconOrigin iconOrigin, std::vector<DrawCmd> &out, int depthLimit = 32, const SubMotion &sub = SubMotion()) {
 	struct Rec {
-		static void run(const psb::Value &layer, const Mat parent, double opaParent, double t, IconOrigin &io, std::vector<DrawCmd> &out, int depth, int limit) {
+		static void run(const psb::Value &layer, const Mat parent, double opaParent, double t, IconOrigin &io, std::vector<DrawCmd> &out, int depth, int limit, const SubMotion &sub) {
 			if (depth > limit) return;
 			const psb::Value *vis = layer.get("visible");
 			if (vis && ((vis->isNum() && vis->integer() == 0) || (vis->t == psb::Value::Bool && !vis->b))) return;
@@ -289,12 +294,22 @@ void collect(const psb::Value &layers, double t, const Mat origin, IconOrigin ic
 					matMul(M, T, d.m); d.opacity = opa; d.bm = st.bm; out.push_back(d);
 				}
 			}
+			if (ty && ty->integer() == 3 && st.hasSrc && sub) {
+				double last = 0;
+				const psb::Value *ls = sub(st.src, last);
+				if (ls && ls->t == psb::Value::Arr) {
+					// ASUMSI: waktu lokal = sejak frame mulai + timeOffset, dijepit ke [0, lastTime-1]
+					double lt = std::max(0.0, std::min(t - st.srcStart + st.srcOffset, std::max(last - 1.0, 0.0)));
+					Mat T = {{1, 0, -st.ox}, {0, 1, -st.oy}}, S; matMul(M, T, S);
+					for (size_t k = 0; k < ls->a.size(); k++) run(ls->a[k], S, opa, lt, io, out, depth + 1, limit, sub);
+				}
+			}
 			const psb::Value *ch = layer.get("children");
-			if (ch && ch->t == psb::Value::Arr) for (size_t k = 0; k < ch->a.size(); k++) run(ch->a[k], M, opa, t, io, out, depth + 1, limit);
+			if (ch && ch->t == psb::Value::Arr) for (size_t k = 0; k < ch->a.size(); k++) run(ch->a[k], M, opa, t, io, out, depth + 1, limit, sub);
 		}
 	};
 	if (layers.t != psb::Value::Arr) return;
-	for (size_t k = 0; k < layers.a.size(); k++) Rec::run(layers.a[k], origin, 1.0, t, iconOrigin, out, 0, depthLimit);
+	for (size_t k = 0; k < layers.a.size(); k++) Rec::run(layers.a[k], origin, 1.0, t, iconOrigin, out, 0, depthLimit, sub);
 }
 
 } // namespace motion
