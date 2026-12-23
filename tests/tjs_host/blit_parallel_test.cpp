@@ -122,6 +122,16 @@ int main() {
 			}
 		}
 	}
+	// [k2-S20] translasi bulat murni (jalur cepat), termasuk sebagian/seluruhnya di luar layar
+	for (int iter = 0; iter < 60; iter++) {
+		Icon I; makeIcon(I, rndi(1, 900), rndi(1, 700), iter % 3);
+		Mat m = {{1, 0, (double)rndi(-900, 1400)}, {0, 1, (double)rndi(-700, 800)}};
+		double op = (iter % 2 == 0) ? 1.0 : rnd(0.05, 1.0);
+		d1 = base; d2 = base; setRenderThreads(1 + iter % 4);
+		size_t a = refBlitIcon(d1.data(), DW, DH, (ptrdiff_t)DW * 4, I, m, op);
+		size_t b = blitIcon(d2.data(), DW, DH, (ptrdiff_t)DW * 4, I, m, op);
+		cases++; if (a != b || memcmp(d1.data(), d2.data(), d1.size()) != 0) { fails++; printf("BEDA translasi: iter=%d\n", iter); }
+	}
 	// pitch != lebar*4 (layer Kirikiri punya pitch berbeda dari lebar)
 	{
 		Icon I; makeIcon(I, 900, 700, 1);

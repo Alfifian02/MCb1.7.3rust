@@ -181,3 +181,13 @@ di Tambahan 6). Komentar, penulis `motion_test.cpp`, dan `mtnref.py` diselaraska
 **Uji bersih:** `bersih/patch_append0.xp3` = `yuzu_default.tjs` ASLI (identik `data.xp3/main\yuzu_default.tjs`), menimpa versi bertambalan di `patch.xp3`. Hapus `zz_k2patch.xp3`.
 **Koreksi:** `daftar_pimg.txt` → semua `.pimg` adalah CG (`evimage`, `evimage2`, 3 di `patch.xp3`), BUKAN UI. Dugaan "logo judul/efek tombol butuh `psb://`" (Tambahan 7) salah untuk judul.
 `psb://` tetap diperlukan untuk CG adegan. Sumber logo judul (`[title_logo show]`) belum diketahui.
+
+## Tambahan 10 — masuk permainan + quicksave bisa dimuat (log `krkr_console_b3a524.log`)
+- **`Member "TextRenderBase" does not exist`** (textrender.tjs): teks cerita tidak tampil. Sumber plugin tidak tersedia publik -> ditulis: `textrender_stub.cpp` + `textrender/TextLayout.h`.
+  API dari bytecode: setRenderSize/setOption/setDefault/clear/render/done/getCharacters/renderLeft..Bottom, callback onGetTextWidth/onFontChange. Teks `.scn` yang diperiksa hanya memakai `%n;`/`%n2;`.
+  Pembungkusan per kata (teks terjemahan) + kinsoku. **Asumsi:** argumen render selain teks diabaikan; nama kunci default; bentuk ruby; `graph`/link belum ada.
+  Bukti: `textlayout_test.sh` 17 pemeriksaan (ASan/UBSan, 20.000 input rusak); kelas native hanya lolos sintaks (BELUM diuji jalan).
+- **`Not supported media type "psb"`** (CG `ev401a.pimg`): media `psb://` di `psbfile_stub.cpp` menyajikan resource `<id>.tlg` dari akar PSB (cache 4 berkas). **Asumsi struktur, belum diuji pada .pimg nyata.**
+- **Motion patah-patah:** log median 52 ms/frame (1080p), maks 230 ms. Ditambah jalur cepat translasi bulat di `MotionRender.h` (bit-identik, 361 kasus; host: 43,9 -> 2,7 ms untuk ikon layar penuh).
+  Hanya menolong lapisan tanpa skala/rotasi/pecahan; dampak di perangkat belum diukur.
+- Belum ditangani: tombol load di judul, garis ungu, efek teks menu judul, `Scripts.saveDataPack`, clip/mask.

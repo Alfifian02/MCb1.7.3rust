@@ -195,6 +195,31 @@ inline size_t blitIconRows(uint8_t *dst, int dw, int dh, ptrdiff_t pitch, const 
 	(void)dw; (void)dh;
 	size_t written = 0;
 	const uint8_t *pm = I.pm.data(); const int IW = I.w, IH = I.h;
+	// [k2-S20] Jalur cepat: hanya translasi bulat (tanpa skala/rotasi). Di jalur umum dx=dy=0 sehingga hasil bilinear = piksel sumber
+	// persis; hitungannya dilewati. Diuji bit demi bit terhadap S19 (blit_parallel_test).
+	if (inv[0] == 1.0 && inv[4] == 1.0 && inv[1] == 0.0 && inv[3] == 0.0 && inv[2] == std::floor(inv[2]) && inv[5] == std::floor(inv[5])
+		&& std::fabs(inv[2]) < 1e7 && std::fabs(inv[5]) < 1e7) {
+		const int tx = (int)inv[2], ty = (int)inv[5];
+		const int xs = std::max(x0b, -tx), xe = std::min(x1b, IW - tx);
+		for (int y = ys; y < ye; y++) {
+			const int sy = y + ty; if (sy < 0 || sy >= IH) continue;
+			const uint8_t *src = pm + ((size_t)sy * IW + (size_t)(xs + tx)) * 4;
+			uint8_t *d = dst + (ptrdiff_t)y * pitch + (ptrdiff_t)xs * 4;
+			for (int x = xs; x < xe; x++, src += 4, d += 4) {
+				int sa = src[3]; if (sa <= 0) continue;
+				int sb = src[0], sg = src[1], sr = src[2];
+				if (sa < 255) {
+					int ub = (255 * sb) / sa, ug = (255 * sg) / sa, ur = (255 * sr) / sa;
+					sb = ub > 255 ? 255 : ub; sg = ug > 255 ? 255 : ug; sr = ur > 255 ? 255 : ur;
+				}
+				if (opacity < 0.999) sa = (int)(sa * opacity);
+				if (sa <= 0) continue;
+				compositePixel(d, sb, sg, sr, sa);
+				written++;
+			}
+		}
+		return written;
+	}
 	for (int y = ys; y < ye; y++) {
 		const double rx = inv[1] * (y + 0.5) + inv[2], ry = inv[4] * (y + 0.5) + inv[5];
 		uint8_t *drow = dst + (ptrdiff_t)y * pitch;
