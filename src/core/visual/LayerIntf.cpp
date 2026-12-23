@@ -2539,7 +2539,22 @@ iTJSDispatch2 * tTJSNI_BaseLayer::LoadImages(const ttstr &name, tjs_uint32 color
 	ttstr provincename;
 	iTJSDispatch2 * metainfo = NULL;
 
-	TVPLoadGraphic(MainImage, name, colorkey, 0, 0, glmNormal, &provincename, &metainfo);
+	try
+	{
+		TVPLoadGraphic(MainImage, name, colorkey, 0, 0, glmNormal, &provincename, &metainfo);
+	}
+	catch(...)
+	{
+		// Kompatibilitas skrip Yuzusoft (hsvcpick.tjs): tanpa GdiPlus, pemilih warna jatuh ke
+		// tombol "dummy_colorpicker" yang gambarnya tidak disertakan game -> layar setting gagal.
+		if(TVPExtractStorageName(name) != TJS_W("dummy_colorpicker")) throw;
+		TVPAddLog(TJS_W("[compat] dummy_colorpicker tidak ada: dipakai gambar transparan 96x32"));
+		SetImageSize(96, 32);   // 3 keadaan tombol @ 32x32
+		ResetClip();
+		FillRect(tTVPRect(0, 0, 96, 32), 0);
+		provincename.Clear();
+		metainfo = NULL;
+	}
 	try
 	{
 

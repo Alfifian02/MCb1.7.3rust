@@ -196,3 +196,6 @@ di Tambahan 6). Komentar, penulis `motion_test.cpp`, dan `mtnref.py` diselaraska
 - Ditambah: fontScale, vertical, default{Face,FontSize,LineSpacing,RubySize,ChColor,Align,Valign}, setFont, resetFont, resetStyle, newline, calcShowCount, getKeyWait, renderOver/Count/Delay/Text; per karakter `delay`, `cw`, `vertical`.
 - Uji host: `tests/tjs_host/textrender_real_test.sh textrender.tjs langrender.tjs` (bytecode asli, ncbind TIRUAN) LULUS. Jalur MsgwinRender (rendermsgwin) dan backlog asli TIDAK diuji.
 - Asumsi: diff = ms/huruf; all = total ms; valign -1/0/1. Belum: tulis vertikal, tunggu-klik di tengah teks (getKeyWait selalu kosong), link, graph.
+
+## S23
+- LayerIntf.cpp LoadImages: "dummy_colorpicker" yang tidak ada diganti gambar transparan (jalur cadangan hsvcpick tanpa GdiPlus). Pemilih warna HSV sendiri belum ada. Belum diuji di perangkat.
