@@ -12,6 +12,7 @@
 #include "tjsArray.h"
 #include "tjsDictionary.h"
 #include "textrender/TextLayout.h"
+#include "DebugIntf.h"
 #include <map>
 #include <string>
 
@@ -84,7 +85,7 @@ static tjs_error TJS_INTF_METHOD tr_setRenderSize(tTJSVariant *, tjs_int n, tTJS
 static tjs_error TJS_INTF_METHOD tr_setOption(tTJSVariant *, tjs_int n, tTJSVariant **p, iTJSDispatch2 *objthis) {
 	GET_SELF; if (n >= 1) s->readConfig(*p[0]); return TJS_S_OK;
 }
-static tjs_error TJS_INTF_METHOD tr_clear(tTJSVariant *, tjs_int, tTJSVariant **, iTJSDispatch2 *objthis) { GET_SELF; s->layout.clear(); s->over = false; s->step = 0; return TJS_S_OK; }
+static tjs_error TJS_INTF_METHOD tr_clear(tTJSVariant *, tjs_int, tTJSVariant **, iTJSDispatch2 *objthis) { GET_SELF; if (s->count()) TVPAddLog(ttstr(TJS_W("[k2text] clear obj=")) + ttstr((tjs_int)((tjs_uintptr_t)s & 0xFFFFF)) + TJS_W(" huruf=") + ttstr(s->count())); s->layout.clear(); s->over = false; s->step = 0; return TJS_S_OK; }
 static tjs_error TJS_INTF_METHOD tr_setFont(tTJSVariant *, tjs_int n, tTJSVariant **p, iTJSDispatch2 *objthis) {
 	GET_SELF; tTJSVariant v;
 	if (n >= 1 && p[0]->Type() == tvtObject && getMember(p[0]->AsObjectNoAddRef(), TJS_W("face"), v)) s->fontFace = ttstr(v).c_str();
@@ -155,6 +156,9 @@ static tjs_error TJS_INTF_METHOD tr_render(tTJSVariant *result, tjs_int n, tTJSV
 		return (unsigned)ch[0] < 0x2E80 ? st.size * 11 / 20 : st.size;   // cadangan bila callback tidak ada
 	};
 	bool fit = s->layout.append(WS(text.c_str()), def, s->opt, measure);
+	// diagnosis penumpukan teks mode novel: urutan clear/render per objek
+	TVPAddLog(ttstr(TJS_W("[k2text] render obj=")) + ttstr((tjs_int)((tjs_uintptr_t)s & 0xFFFFF)) + TJS_W(" total=") + ttstr(s->count()) +
+		TJS_W(" y=") + ttstr((tjs_int)(s->layout.chars.empty() ? 0 : s->layout.chars.back().y)) + TJS_W(" area=") + ttstr((tjs_int)s->opt.width) + TJS_W("x") + ttstr((tjs_int)s->opt.height) + TJS_W(" teks=") + text);
 	if (!fit) s->over = true;
 	// render(teks, indent, diff, all, ..): waktu kemunculan huruf
 	double diff = n >= 3 && p[2]->Type() != tvtVoid ? (tTVReal)*p[2] : 0;

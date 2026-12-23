@@ -9,6 +9,7 @@
 namespace TJS { void TJSReleaseRegex(){}  void TVPConsoleLog(const tjs_char*){ } }
 ttstr TVPGetMessageByLocale(const std::string &){ return ttstr(); }
 unsigned int TVPGetRoughTickCount32(){ return 0; }
+void TVPAddLog(const ttstr &) {}
 static std::string to8(const tjs_char*m){ std::string s; for(;*m;++m){ unsigned c=*m; if(c<0x80) s+=(char)c; else if(c<0x800){ s+=(char)(0xC0|(c>>6)); s+=(char)(0x80|(c&63)); } else { s+=(char)(0xE0|(c>>12)); s+=(char)(0x80|((c>>6)&63)); s+=(char)(0x80|(c&63)); } } return s; }
 static std::basic_string<tjs_char> from8(const std::string&u){ std::basic_string<tjs_char> w; size_t i=0; while(i<u.size()){ unsigned char c=u[i]; unsigned cp; int n; if(c<0x80){cp=c;n=1;} else if((c>>5)==6){cp=c&31;n=2;} else if((c>>4)==14){cp=c&15;n=3;} else {cp=c&7;n=4;} for(int k=1;k<n&&i+k<u.size();k++) cp=(cp<<6)|(u[i+k]&63); i+=n; if(cp>=0x10000){ cp-=0x10000; w.push_back(0xD800+(cp>>10)); w.push_back(0xDC00+(cp&1023)); } else w.push_back((tjs_char)cp);} return w; }
 
