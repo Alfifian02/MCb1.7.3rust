@@ -132,6 +132,28 @@ int main() {
 		size_t b = blitIcon(d2.data(), DW, DH, (ptrdiff_t)DW * 4, I, m, op);
 		cases++; if (a != b || memcmp(d1.data(), d2.data(), d1.size()) != 0) { fails++; printf("BEDA translasi: iter=%d\n", iter); }
 	}
+	// [k2-S26] skala+geser tanpa rotasi (jalur sumbu), termasuk cermin dan ikon buram
+	for (int iter = 0; iter < 200; iter++) {
+		Icon I; makeIcon(I, rndi(1, 900), rndi(1, 700), iter % 3); I.opaque = iter % 3 == 0;
+		double sx = rnd(0.2, 3.5) * (iter % 5 == 0 ? -1 : 1), sy = rnd(0.2, 3.5) * (iter % 7 == 0 ? -1 : 1);
+		Mat m = {{sx, 0, rnd(-900, 1400)}, {0, sy, rnd(-700, 800)}};
+		double op = (iter % 2 == 0) ? 1.0 : rnd(0.05, 1.0);
+		d1 = base; d2 = base; setRenderThreads(1 + iter % 4);
+		size_t a = refBlitIcon(d1.data(), DW, DH, (ptrdiff_t)DW * 4, I, m, op);
+		size_t b = blitIcon(d2.data(), DW, DH, (ptrdiff_t)DW * 4, I, m, op);
+		int mx = 0; for (size_t k = 0; k < d1.size(); k++) mx = std::max(mx, abs((int)d1[k] - (int)d2[k]));
+		cases++; if (a != b || mx > (I.opaque ? 1 : 0)) { fails++; printf("BEDA sumbu: iter=%d maks=%d\n", iter, mx); }
+	}
+	// [k2-S26] setiap piksel dalam kotak coveredBy() harus benar-benar tertimpa buram
+	for (int iter = 0; iter < 300; iter++) {
+		Icon I; makeIcon(I, rndi(1, 900), rndi(1, 700), 0); I.opaque = true;
+		Mat m = {{rnd(0.2, 3.5) * (iter % 5 == 0 ? -1 : 1), 0, rnd(-900, 1400)}, {0, rnd(0.2, 3.5) * (iter % 7 == 0 ? -1 : 1), rnd(-700, 800)}};
+		DstRect r; if (!coveredBy(I, m, 1.0, DW, DH, r)) continue;
+		std::vector<uint8_t> z((size_t)DW * DH * 4, 0); setRenderThreads(1);
+		blitIcon(z.data(), DW, DH, (ptrdiff_t)DW * 4, I, m, 1.0);
+		size_t holes = 0; for (int y = r.y0; y < r.y1; y++) for (int x = r.x0; x < r.x1; x++) if (z[((size_t)y * DW + x) * 4 + 3] != 255) holes++;
+		cases++; if (holes) { fails++; printf("LUBANG: iter=%d %zu\n", iter, holes); }
+	}
 	// pitch != lebar*4 (layer Kirikiri punya pitch berbeda dari lebar)
 	{
 		Icon I; makeIcon(I, 900, 700, 1);

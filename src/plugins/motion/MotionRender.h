@@ -8,6 +8,7 @@
 #include "MotionCore.h"
 #include <algorithm>
 #include <atomic>
+#include <cstring>
 #include <memory>
 #include <thread>
 
@@ -19,6 +20,7 @@ struct Icon {
 	double ox = 0, oy = 0;
 	std::vector<uint8_t> pm;          // R,G,B,A (B<->R sudah ditukar dari data PSB), premultiplied: c' = MULDIV255(c, a)
 	bool ready = false, bad = false;
+	bool opaque = false;              // [k2-S26] semua alpha = 255
 	std::string why;
 };
 
@@ -104,6 +106,8 @@ public:
 			unsigned a = I.pm[k + 3];
 			for (int q = 0; q < 3; q++) { unsigned tmp = I.pm[k + q] * a + 128; I.pm[k + q] = (uint8_t)(((tmp >> 8) + tmp) >> 8); }
 		}
+		I.opaque = true;
+		for (size_t k = 3; k < I.pm.size(); k += 4) if (I.pm[k] != 255) { I.opaque = false; break; }
 		I.ready = true; decodedBytes += I.pm.size();
 		return &I;
 	}
@@ -189,6 +193,77 @@ inline void compositePixel(uint8_t *dst, int sb, int sg, int sr, int sa) {
 	dst[3] = (uint8_t)div255(outa255 + 0x80u);
 }
 
+// [k2-S26] Jalur skala+geser (tanpa rotasi/miring), mis. zoom/pan latar. Koordinat kolom dihitung sekali per panggilan dan bilinear
+// memproses dua kanal sekaligus dalam satu uint32 (16 bit per kanal, maks 65408: tanpa luapan), sehingga hasil interpolasinya
+// identik dengan jalur umum. Un-premultiply lewat tabel. Ikon buram: alpha selalu tepat 255.
+struct UnpremulTable {
+	uint8_t v[256][256];
+	UnpremulTable() { for (int a = 0; a < 256; a++) for (int c = 0; c < 256; c++) { int q = a ? (255 * c) / a : 0; v[a][c] = (uint8_t)(q > 255 ? 255 : q); } }
+};
+inline const UnpremulTable &unpremul() { static const UnpremulTable t; return t; }
+
+struct AxisCol { int a, b, w; double d; };   // dua piksel sumber, bobot 8-bit (-1 = di tepi ikon), pecahan
+inline bool axisSample(double in, int n, AxisCol &c) {
+	if (in < 0 || in >= n) return false;
+	in -= 0.5; const int a0 = (int)std::floor(in);
+	c.d = in - a0;
+	c.a = a0 < 0 ? 0 : (a0 > n - 1 ? n - 1 : a0);
+	c.b = a0 + 1 < 0 ? 0 : (a0 + 1 > n - 1 ? n - 1 : a0 + 1);
+	c.w = (a0 >= 0 && a0 + 1 < n) ? (int)(c.d * 256.0) : -1;
+	return true;
+}
+
+inline size_t blitAxisRows(uint8_t *dst, ptrdiff_t pitch, const Icon &I, const double inv[6], int x0b, int x1b, int ys, int ye, double opacity) {
+	const int IW = I.w, IH = I.h;
+	std::vector<AxisCol> cols; cols.reserve((size_t)(x1b - x0b));
+	int first = -1;
+	for (int x = x0b; x < x1b; x++) {
+		AxisCol c;
+		if (!axisSample(inv[0] * (x + 0.5) + inv[2], IW, c)) continue;   // kolom yang sah selalu bersambungan
+		if (first < 0) first = x;
+		cols.push_back(c);
+	}
+	if (cols.empty()) return 0;
+	const UnpremulTable &U = unpremul();
+	const uint8_t *pm = I.pm.data();
+	const bool full = opacity >= 0.999;
+	size_t written = 0;
+	const uint32_t M = 0x00FF00FFu, HALF = 0x00800080u;
+	for (int y = ys; y < ye; y++) {
+		AxisCol r;
+		if (!axisSample(inv[4] * (y + 0.5) + inv[5], IH, r)) continue;
+		const uint8_t *row0 = pm + (size_t)r.a * IW * 4, *row1 = pm + (size_t)r.b * IW * 4;
+		uint8_t *d = dst + (ptrdiff_t)y * pitch + (ptrdiff_t)first * 4;
+		const int wy = r.w, iwy = 256 - r.w;
+		for (size_t k = 0; k < cols.size(); k++, d += 4) {
+			const AxisCol &c = cols[k];
+			const uint8_t *p00 = row0 + (size_t)c.a * 4, *p01 = row0 + (size_t)c.b * 4;
+			const uint8_t *p10 = row1 + (size_t)c.a * 4, *p11 = row1 + (size_t)c.b * 4;
+			int sa, sb, sg, sr;
+			if (wy >= 0 && c.w >= 0) {
+				const uint32_t wx = (uint32_t)c.w, iwx = 256u - wx;
+				uint32_t a, b, e, f;
+				std::memcpy(&a, p00, 4); std::memcpy(&b, p01, 4); std::memcpy(&e, p10, 4); std::memcpy(&f, p11, 4);
+				const uint32_t l0 = (((a & M) * iwx + (b & M) * wx + HALF) >> 8) & M, l1 = (((e & M) * iwx + (f & M) * wx + HALF) >> 8) & M;
+				const uint32_t h0 = ((((a >> 8) & M) * iwx + ((b >> 8) & M) * wx + HALF) >> 8) & M, h1 = ((((e >> 8) & M) * iwx + ((f >> 8) & M) * wx + HALF) >> 8) & M;
+				const uint32_t lo = ((l0 * (uint32_t)iwy + l1 * (uint32_t)wy + HALF) >> 8) & M, hi = ((h0 * (uint32_t)iwy + h1 * (uint32_t)wy + HALF) >> 8) & M;
+				sb = (int)(lo & 255u); sr = (int)(lo >> 16); sg = (int)(hi & 255u); sa = (int)(hi >> 16);   // byte 0,1,2,3 (little-endian)
+			} else {   // tepi ikon: perhitungan double seperti jalur umum
+				const double dx = c.d, dy = r.d;
+				double ch[4];
+				for (int q = 0; q < 4; q++) { double v1 = p00[q] * (1 - dx) + p01[q] * dx, v2 = p10[q] * (1 - dx) + p11[q] * dx; ch[q] = v1 + dy * (v2 - v1); }
+				sa = I.opaque ? 255 : (int)ch[3]; sb = (int)ch[0]; sg = (int)ch[1]; sr = (int)ch[2];
+			}
+			if (sa <= 0) continue;
+			if (sa < 255) { sb = U.v[sa][sb]; sg = U.v[sa][sg]; sr = U.v[sa][sr]; }
+			if (!full) { sa = (int)(sa * opacity); if (sa <= 0) continue; }
+			compositePixel(d, sb, sg, sr, sa);
+			written++;
+		}
+	}
+	return written;
+}
+
 // [k2-S20] Inti rasterizer untuk baris [ys, ye). Isi loop TIDAK diubah dari S19; tiap piksel tujuan hanya bergantung pada
 // dirinya sendiri, sehingga baris boleh dikerjakan oleh beberapa thread dan hasilnya tetap identik bit demi bit.
 inline size_t blitIconRows(uint8_t *dst, int dw, int dh, ptrdiff_t pitch, const Icon &I, const double inv[6], int x0b, int x1b, int ys, int ye, double opacity) {
@@ -220,6 +295,7 @@ inline size_t blitIconRows(uint8_t *dst, int dw, int dh, ptrdiff_t pitch, const 
 		}
 		return written;
 	}
+	if (inv[1] == 0.0 && inv[3] == 0.0) return blitAxisRows(dst, pitch, I, inv, x0b, x1b, ys, ye, opacity);
 	for (int y = ys; y < ye; y++) {
 		const double rx = inv[1] * (y + 0.5) + inv[2], ry = inv[4] * (y + 0.5) + inv[5];
 		uint8_t *drow = dst + (ptrdiff_t)y * pitch;
@@ -320,6 +396,33 @@ inline size_t blitIcon(uint8_t *dst, int dw, int dh, ptrdiff_t pitch, const Icon
 	return written;
 }
 
+// [k2-S26] Kotak piksel tujuan sebuah perintah. covered = kotak yang PASTI ditimpa buram (ikon buram, tanpa rotasi, opacity penuh).
+struct DstRect { int x0 = 0, y0 = 0, x1 = 0, y1 = 0; bool inside(const DstRect &o) const { return x0 >= o.x0 && y0 >= o.y0 && x1 <= o.x1 && y1 <= o.y1; } };
+inline bool boundsOf(const Icon &I, const Mat m, int dw, int dh, DstRect &r) {
+	double xs[4] = { 0, (double)I.w, (double)I.w, 0 }, ys[4] = { 0, 0, (double)I.h, (double)I.h };
+	double minx = 1e300, maxx = -1e300, miny = 1e300, maxy = -1e300;
+	for (int k = 0; k < 4; k++) {
+		double X = m[0][0] * xs[k] + m[0][1] * ys[k] + m[0][2], Y = m[1][0] * xs[k] + m[1][1] * ys[k] + m[1][2];
+		minx = std::min(minx, X); maxx = std::max(maxx, X); miny = std::min(miny, Y); maxy = std::max(maxy, Y);
+	}
+	r.x0 = (int)std::floor(std::max(minx, 0.0)); r.x1 = (int)std::ceil(std::min(maxx, (double)dw));
+	r.y0 = (int)std::floor(std::max(miny, 0.0)); r.y1 = (int)std::ceil(std::min(maxy, (double)dh));
+	return r.x1 > r.x0 && r.y1 > r.y0;
+}
+inline bool coveredBy(const Icon &I, const Mat m, double opacity, int dw, int dh, DstRect &r) {
+	if (!I.opaque || opacity < 0.999 || m[0][1] != 0.0 || m[1][0] != 0.0 || std::fabs(m[0][0]) < 1e-6 || std::fabs(m[1][1]) < 1e-6) return false;
+	if (!boundsOf(I, m, dw, dh, r)) return false;
+	// pusat piksel harus jatuh di dalam ikon (sama dengan uji di rasterizer)
+	const double det = m[0][0] * m[1][1];
+	const double ix = m[1][1] / det, tx = (0.0 * m[1][2] - m[1][1] * m[0][2]) / det, iy = m[0][0] / det, ty = (0.0 * m[0][2] - m[0][0] * m[1][2]) / det;
+	auto out = [](double v, int n) { return v < 0 || v >= n; };
+	while (r.x0 < r.x1 && out(ix * (r.x0 + 0.5) + tx, I.w)) r.x0++;
+	while (r.x1 > r.x0 && out(ix * (r.x1 - 1 + 0.5) + tx, I.w)) r.x1--;
+	while (r.y0 < r.y1 && out(iy * (r.y0 + 0.5) + ty, I.h)) r.y0++;
+	while (r.y1 > r.y0 && out(iy * (r.y1 - 1 + 0.5) + ty, I.h)) r.y1--;
+	return r.x1 > r.x0 && r.y1 > r.y0;
+}
+
 // Render satu motion pada waktu t ke tujuan BGRA. `root` = matriks motion -> tujuan (mis. translasi ke tengah + matriks dari game).
 // stats (opsional): [0]=jumlah perintah, [1]=ikon gagal, [2]=piksel tertulis.
 inline void renderPlayback(Playback &pb, const Mat root, uint8_t *dst, int dw, int dh, ptrdiff_t pitch, size_t *stats = nullptr, std::string *firstErr = nullptr) {
@@ -340,11 +443,23 @@ inline void renderPlayback(Playback &pb, const Mat root, uint8_t *dst, int dw, i
 	};
 	collect(*pb.layers, pb.evalTime(), root, io, cmds, 32, sub);
 	size_t bad = 0, px = 0;
+	std::vector<Icon *> ic(cmds.size(), nullptr);
 	for (size_t c = 0; c < cmds.size(); c++) {
-		Icon *I = sc.icon(cmds[c].src);
-		if (!I) { bad++; if (firstErr && firstErr->empty()) *firstErr = cmds[c].src + ": " + sc.icons[cmds[c].src].why; continue; }
-		px += blitIcon(dst, dw, dh, pitch, *I, cmds[c].m, cmds[c].opacity);
+		ic[c] = sc.icon(cmds[c].src);
+		if (!ic[c]) { bad++; if (firstErr && firstErr->empty()) *firstErr = cmds[c].src + ": " + sc.icons[cmds[c].src].why; }
 	}
+	// dari atas ke bawah: lewati perintah yang seluruhnya tertutup satu lapisan buram di atasnya
+	std::vector<DstRect> covers;
+	std::vector<char> skip(cmds.size(), 0);
+	for (size_t c = cmds.size(); c-- > 0;) {
+		if (!ic[c]) continue;
+		DstRect b, v;
+		if (boundsOf(*ic[c], cmds[c].m, dw, dh, b))
+			for (size_t k = 0; k < covers.size() && !skip[c]; k++) if (b.inside(covers[k])) skip[c] = 1;
+		if (!skip[c] && coveredBy(*ic[c], cmds[c].m, cmds[c].opacity, dw, dh, v)) covers.push_back(v);
+	}
+	for (size_t c = 0; c < cmds.size(); c++)
+		if (ic[c] && !skip[c]) px += blitIcon(dst, dw, dh, pitch, *ic[c], cmds[c].m, cmds[c].opacity);
 	if (stats) { stats[0] = cmds.size(); stats[1] = bad; stats[2] = px; }
 }
 

@@ -483,6 +483,8 @@ static tjs_error TJS_INTF_METHOD pr_draw(tTJSVariant *r, tjs_int n, tTJSVariant 
 		return TJS_S_OK;
 	}
 	double t0 = msNow();
+	static double lastEnd = 0;   // [k2-S26] diagnosis: waktu di luar draw (skrip, komposisi layer, tampil)
+	const double gap = lastEnd > 0 ? t0 - lastEnd : 0;
 	motion::Scene &sc = *s->pb.scene;
 	// [k2-S20] Matriks akhir. ASUMSI 1 (S19: M(game) * Translate(W/2, H/2)) SALAH untuk game: matriks yang dikirim game lewat
 	// setDrawAffineTranslateMatrix SUDAH memuat translasi ke tengah (log: layer 1920x1080 -> (1 0 960 | 0 1 540)); menambah W/2,H/2 lagi
@@ -515,13 +517,14 @@ static tjs_error TJS_INTF_METHOD pr_draw(tTJSVariant *r, tjs_int n, tTJSVariant 
 		s->lastKey = key; s->cacheValid = false;
 		motion::renderPlayback(s->pb, root, lb.buf, lb.w, lb.h, lb.pitch, st, &err);
 	}
-	double ms = msNow() - t0;
+	lastEnd = msNow();
+	double ms = lastEnd - t0;
 	if (!err.empty()) logMsg("draw: ikon gagal: " + err);
 	static int slow = 0;
 	if (doLog || (ms > 150 && slow++ < 10)) {
-		char tmp[260];
-		snprintf(tmp, sizeof tmp, "draw: layer %dx%d t=%.2f matriks%s=[%.3g %.3g %.3g | %.3g %.3g %.3g] perintah=%zu gagal=%zu piksel=%zu %.1f ms%s",
-			lb.w, lb.h, key.t, s->matSet ? "(game)" : "(identitas)", s->mat[0], s->mat[1], s->mat[2], s->mat[3], s->mat[4], s->mat[5], st[0], st[1], st[2], ms, cached ? " [cache]" : "");
+		char tmp[320];
+		snprintf(tmp, sizeof tmp, "draw: layer %dx%d t=%.2f matriks%s=[%.3g %.3g %.3g | %.3g %.3g %.3g] perintah=%zu gagal=%zu piksel=%zu %.1f ms%s jeda=%.1f ms",
+			lb.w, lb.h, key.t, s->matSet ? "(game)" : "(identitas)", s->mat[0], s->mat[1], s->mat[2], s->mat[3], s->mat[4], s->mat[5], st[0], st[1], st[2], ms, cached ? " [cache]" : "", gap);
 		logMsg(tmp);
 	}
 	return TJS_S_OK;
