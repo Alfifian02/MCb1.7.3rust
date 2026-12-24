@@ -85,7 +85,7 @@ def render(mo, motion, t, canvas=None, skip_types=(12,)):
     canvas = canvas or Image.new('RGBA', (W, H), (0, 0, 0, 255))
     base = [[1, 0, W/2.0], [0, 1, H/2.0]]
     def draw(layer, parent, opa_parent):
-        if layer.get('visible') == 0: return
+        # [k2-S29] 'visible' diabaikan (tanda editor), sama seperti MotionCore.h
         st = frame_state(layer, t)
         if st is None: return
         M = mat_mul(parent, local_mat(st)); opa = opa_parent * (st['opa'] / 255.0)

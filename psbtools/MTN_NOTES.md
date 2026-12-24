@@ -63,3 +63,6 @@ Status: **terverifikasi** = diuji pada berkas nyata (title_bg.mtn, sd302.mtn, ev
 - Ikon punya field `resolution` (1 di semua sampel); belum dipakai renderer.
 - `.pimg` (CG) = PSB dengan resource `*.tlg` + `layers`, bukan motion; bukan dimuat oleh renderer ini.
 - Satuan waktu = frame 60 fps (game: `ms × 60 / 1000`).
+
+## Catatan S29: field "visible" pada layer
+- Diabaikan oleh renderer. Semua title_bg*.mtn LimeLight menandai layer title_logo visible=0; versi trial juga menandai seluruh grup ilustrasi. Inferensi: tanda milik editor. Belum dicek pada .mtn Angelic Chaos.

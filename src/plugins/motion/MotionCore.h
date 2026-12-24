@@ -277,8 +277,9 @@ void collect(const psb::Value &layers, double t, const Mat origin, IconOrigin ic
 	struct Rec {
 		static void run(const psb::Value &layer, const Mat parent, double opaParent, double t, IconOrigin &io, std::vector<DrawCmd> &out, int depth, int limit, const SubMotion &sub) {
 			if (depth > limit) return;
-			const psb::Value *vis = layer.get("visible");
-			if (vis && ((vis->isNum() && vis->integer() == 0) || (vis->t == psb::Value::Bool && !vis->b))) return;
+			// [k2-S29] Field "visible" pada layer SENGAJA diabaikan. Bukti dari .mtn LimeLight: kedua layer title_logo di semua judul
+			// bertanda visible=0 padahal di versi PC logo tampil; di versi trial seluruh grup ilustrasi judul juga visible=0.
+			// Kesimpulan (inferensi, bukan dari motionplayer.dll): tanda itu milik editor; aktif/tidaknya layer ditentukan frameList.
 			State st; if (!frameState(layer, t, st)) return;
 			Mat L, M; localMat(st, L); matMul(parent, L, M);
 			double opa = opaParent * (st.opa / 255.0);
