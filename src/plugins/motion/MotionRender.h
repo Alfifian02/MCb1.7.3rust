@@ -423,12 +423,8 @@ inline bool coveredBy(const Icon &I, const Mat m, double opacity, int dw, int dh
 	return r.x1 > r.x0 && r.y1 > r.y0;
 }
 
-// Render satu motion pada waktu t ke tujuan BGRA. `root` = matriks motion -> tujuan (mis. translasi ke tengah + matriks dari game).
-// stats (opsional): [0]=jumlah perintah, [1]=ikon gagal, [2]=piksel tertulis.
-inline void renderPlayback(Playback &pb, const Mat root, uint8_t *dst, int dw, int dh, ptrdiff_t pitch, size_t *stats = nullptr, std::string *firstErr = nullptr) {
-	if (!pb.active || !pb.layers || !pb.scene) return;
+inline void collectPlayback(Playback &pb, const Mat root, std::vector<DrawCmd> &cmds) {
 	Scene &sc = *pb.scene;
-	std::vector<DrawCmd> cmds;
 	auto io = [&](const std::string &s, double &ox, double &oy) { return sc.iconOrigin(s, ox, oy); };
 	SubMotion sub = [&](const std::string &src, double &last) -> const psb::Value * {   // "motion/<objek>/<motion>"
 		size_t a = src.find('/'), b = a == std::string::npos ? a : src.find('/', a + 1);
@@ -442,6 +438,28 @@ inline void renderPlayback(Playback &pb, const Mat root, uint8_t *dst, int dw, i
 		return o->get("layer");
 	};
 	collect(*pb.layers, pb.evalTime(), root, io, cmds, 32, sub);
+}
+
+// [k2-S27] true bila satu lapisan buram menutup SELURUH tujuan: hasil tidak bergantung pada isi lama, jadi layer tidak perlu dibaca.
+inline bool playbackCoversAll(Playback &pb, const Mat root, int dw, int dh) {
+	if (!pb.active || !pb.layers || !pb.scene) return false;
+	std::vector<DrawCmd> cmds;
+	collectPlayback(pb, root, cmds);
+	for (size_t c = cmds.size(); c-- > 0;) {
+		Icon *I = pb.scene->icon(cmds[c].src);
+		DstRect r;
+		if (I && coveredBy(*I, cmds[c].m, cmds[c].opacity, dw, dh, r) && r.x0 == 0 && r.y0 == 0 && r.x1 == dw && r.y1 == dh) return true;
+	}
+	return false;
+}
+
+// Render satu motion pada waktu t ke tujuan BGRA. `root` = matriks motion -> tujuan (mis. translasi ke tengah + matriks dari game).
+// stats (opsional): [0]=jumlah perintah, [1]=ikon gagal, [2]=piksel tertulis.
+inline void renderPlayback(Playback &pb, const Mat root, uint8_t *dst, int dw, int dh, ptrdiff_t pitch, size_t *stats = nullptr, std::string *firstErr = nullptr) {
+	if (!pb.active || !pb.layers || !pb.scene) return;
+	Scene &sc = *pb.scene;
+	std::vector<DrawCmd> cmds;
+	collectPlayback(pb, root, cmds);
 	size_t bad = 0, px = 0;
 	std::vector<Icon *> ic(cmds.size(), nullptr);
 	for (size_t c = 0; c < cmds.size(); c++) {

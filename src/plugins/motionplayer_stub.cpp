@@ -30,6 +30,9 @@
 #include "tjsArray.h"
 #include "tjsDictionary.h"
 #include "motion/MotionRender.h"
+#include "LayerIntf.h"
+#include "LayerBitmapIntf.h"
+#include "RenderManager.h"
 #include <map>
 #include <string>
 #include <chrono>
@@ -165,6 +168,24 @@ static bool getLayerBuf(iTJSDispatch2 *lay, LayerBuf &b) {
 	return b.buf != nullptr && b.w > 0 && b.h > 0;
 }
 
+// [k2-S27] Unggah satu frame penuh ke Layer TANPA membaca isi lama. Di renderer OpenGL, mainImageBufferForWrite membaca balik
+// seluruh tekstur dari GPU (glReadPixels) pada tiap frame; jalur ini menghindarinya bila frame menutup seluruh layer.
+static tTJSNI_BaseLayer *layerForUpload(iTJSDispatch2 *obj, int &w, int &h) {
+	tTJSNI_BaseLayer *lay = nullptr;
+	if (!obj || TJS_FAILED(obj->NativeInstanceSupport(TJS_NIS_GETINSTANCE, tTJSNC_Layer::ClassID, (iTJSNativeInstance **)&lay)) || !lay) return nullptr;
+	if (!lay->GetMainImage()) return nullptr;
+	w = (int)lay->GetMainImage()->GetWidth(); h = (int)lay->GetMainImage()->GetHeight();
+	return w > 0 && h > 0 ? lay : nullptr;
+}
+static bool uploadFrame(tTJSNI_BaseLayer *lay, const uint8_t *px, int w, int h) {
+	tTVPRect rc(0, 0, w, h);
+	iTVPTexture2D *tex = lay->GetMainImage()->GetTextureForRender(false, &rc);
+	if (!tex) return false;
+	tex->Update(px, TVPTextureFormat::RGBA, w * 4, rc);
+	lay->SetImageModified(true);
+	return true;
+}
+
 // ---------------------------------------------------------------- kelas native
 struct MotionPlayerStub {
 	std::map<std::string, tTJSVariant> props; // nilai terakhir yang di-set game (properti yang belum nyata)
@@ -175,6 +196,9 @@ struct MotionPlayerStub {
 	// cache frame statis: gambar yang sama berulang (progress(0)) tidak dirender ulang
 	struct Key { const motion::Scene *sc; std::string label; double t; double m[6]; int w, h; bool valid; Key() : sc(nullptr), t(0), w(0), h(0), valid(false) { for (int i = 0; i < 6; i++) m[i] = 0; } } lastKey;
 	std::vector<uint8_t> cache; bool cacheValid;
+	unsigned draws = 0;   // diagnosis: jumlah draw sejak play()
+	std::vector<uint8_t> frame; bool frameValid = false;   // [k2-S27] frame penuh untuk diunggah
+	Key frameKey;
 	MotionPlayerStub() : matSet(false), cacheValid(false) { mat[0] = 1; mat[1] = 0; mat[2] = 0; mat[3] = 0; mat[4] = 1; mat[5] = 0; }
 };
 struct MotionEmotePlayerStub { // Motion.EmotePlayer: anggota sama dengan Player (semua logging)
@@ -421,6 +445,7 @@ static tjs_error TJS_INTF_METHOD pr_play(tTJSVariant *r, tjs_int n, tTJSVariant 
 		return TJS_S_OK;
 	}
 	s->lastKey.valid = false; s->cacheValid = false;
+	s->draws = 0;
 	char tmp[200]; snprintf(tmp, sizeof tmp, "play: chara='%s' lastTime=%g loopTime=%g flags=%d", s->pb.chara.c_str(), s->pb.lastTime, s->pb.loopTime, flags);
 	logMsg(std::string(tmp) + " label='" + label + "'");
 	return TJS_S_OK;
@@ -428,7 +453,7 @@ static tjs_error TJS_INTF_METHOD pr_play(tTJSVariant *r, tjs_int n, tTJSVariant 
 
 static tjs_error TJS_INTF_METHOD pr_stop(tTJSVariant *r, tjs_int n, tTJSVariant **p, MotionPlayerStub *s) {
 	logCall("Motion.Player.stop", n, p);
-	if (s) { s->pb.active = false; s->lastKey.valid = false; s->cacheValid = false; std::vector<uint8_t>().swap(s->cache); }
+	if (s) { s->pb.active = false; s->lastKey.valid = false; s->cacheValid = false; std::vector<uint8_t>().swap(s->cache); s->frameValid = false; std::vector<uint8_t>().swap(s->frame); }
 	return TJS_S_OK;
 }
 
@@ -478,7 +503,10 @@ static tjs_error TJS_INTF_METHOD pr_draw(tTJSVariant *r, tjs_int n, tTJSVariant 
 	int c;
 	bool doLog = shouldLog("Motion.Player.draw", c);
 	LayerBuf lb;
-	if (p[0]->Type() != tvtObject || !getLayerBuf(p[0]->AsObjectNoAddRef(), lb)) {
+	iTJSDispatch2 *target = p[0]->Type() == tvtObject ? p[0]->AsObjectNoAddRef() : nullptr;
+	int lw = 0, lh = 0;
+	tTJSNI_BaseLayer *native = layerForUpload(target, lw, lh);
+	if (!native) {
 		if (doLog) logMsg("draw: argumen bukan Layer yang valid / buffer tidak tersedia");
 		return TJS_S_OK;
 	}
@@ -496,11 +524,26 @@ static tjs_error TJS_INTF_METHOD pr_draw(tTJSVariant *r, tjs_int n, tTJSVariant 
 	if (s->matSet) { root[0][0] = m11; root[0][1] = m12; root[0][2] = m14; root[1][0] = m21; root[1][1] = m22; root[1][2] = m24; }
 
 	MotionPlayerStub::Key key;
-	key.sc = &sc; key.label = s->pb.label; key.t = s->pb.evalTime(); key.w = lb.w; key.h = lb.h; key.valid = true;
+	key.sc = &sc; key.label = s->pb.label; key.t = s->pb.evalTime(); key.w = lw; key.h = lh; key.valid = true;
 	key.m[0] = root[0][0]; key.m[1] = root[0][1]; key.m[2] = root[0][2]; key.m[3] = root[1][0]; key.m[4] = root[1][1]; key.m[5] = root[1][2];
 
 	size_t st[3] = { 0, 0, 0 }; std::string err; bool cached = false;
-	if (sameKey(key, s->lastKey)) {
+	bool direct = false;
+	if (motion::playbackCoversAll(s->pb, root, lw, lh)) {
+		if (!s->frameValid || !sameKey(key, s->frameKey)) {
+			s->frame.resize((size_t)lw * lh * 4);
+			motion::renderPlayback(s->pb, root, &s->frame[0], lw, lh, (ptrdiff_t)lw * 4, st, &err);
+			s->frameKey = key; s->frameValid = true;
+		} else cached = true;
+		direct = uploadFrame(native, &s->frame[0], lw, lh);
+	}
+	if (!direct && !getLayerBuf(target, lb)) {
+		if (doLog) logMsg("draw: buffer Layer tidak tersedia");
+		return TJS_S_OK;
+	}
+	if (direct) {
+		s->lastKey.valid = false; s->cacheValid = false;
+	} else if (sameKey(key, s->lastKey)) {
 		// gambar yang sama diminta lagi (mis. progress(0) lalu draw): dirender sekali ke buffer transparan, selanjutnya hanya di-composite
 		if (!s->cacheValid) {
 			s->cache.assign((size_t)lb.w * lb.h * 4, 0);
@@ -521,10 +564,11 @@ static tjs_error TJS_INTF_METHOD pr_draw(tTJSVariant *r, tjs_int n, tTJSVariant 
 	double ms = lastEnd - t0;
 	if (!err.empty()) logMsg("draw: ikon gagal: " + err);
 	static int slow = 0;
-	if (doLog || (ms > 150 && slow++ < 10)) {
+	s->draws++;
+	if (doLog || (ms > 150 && slow++ < 10) || (s->draws % 30) == 1) {
 		char tmp[320];
-		snprintf(tmp, sizeof tmp, "draw: layer %dx%d t=%.2f matriks%s=[%.3g %.3g %.3g | %.3g %.3g %.3g] perintah=%zu gagal=%zu piksel=%zu %.1f ms%s jeda=%.1f ms",
-			lb.w, lb.h, key.t, s->matSet ? "(game)" : "(identitas)", s->mat[0], s->mat[1], s->mat[2], s->mat[3], s->mat[4], s->mat[5], st[0], st[1], st[2], ms, cached ? " [cache]" : "", gap);
+		snprintf(tmp, sizeof tmp, "draw: layer %dx%d t=%.2f matriks%s=[%.3g %.3g %.3g | %.3g %.3g %.3g] perintah=%zu gagal=%zu piksel=%zu %.1f ms%s jeda=%.1f ms%s draw#%u",
+			lw, lh, key.t, s->matSet ? "(game)" : "(identitas)", s->mat[0], s->mat[1], s->mat[2], s->mat[3], s->mat[4], s->mat[5], st[0], st[1], st[2], ms, cached ? " [cache]" : "", gap, direct ? " [unggah]" : " [baca-tulis]", s->draws);
 		logMsg(tmp);
 	}
 	return TJS_S_OK;

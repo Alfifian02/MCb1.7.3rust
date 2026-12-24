@@ -30,14 +30,15 @@ static bool getMember(iTJSDispatch2 *o, const tjs_char *name, tTJSVariant &v) {
 static void setMember(iTJSDispatch2 *d, const tjs_char *name, const tTJSVariant &v) { d->PropSet(TJS_MEMBERENSURE, name, NULL, &v, d); }
 
 struct TextRenderBaseNative {
-	k2text::Layout<tjs_char> layout;
+	k2text::Page<tjs_char> page;
+	k2text::Layout<tjs_char> &layout = page.layout;
 	k2text::Options opt;
 	std::map<std::string, tTJSVariant> conf;   // gabungan setOption + setDefault
 	double fontScale = 1.0, step = 0;      // step = ms per huruf
-	bool over = false;
+	bool &over = page.over;
 	std::basic_string<tjs_char> fontFace;   // dari setFont(), sampai resetFont/resetStyle
 	TextRenderBaseNative() { opt.width = 0; opt.height = 0; }
-	tjs_int count() const { return (tjs_int)layout.chars.size(); }
+	tjs_int count() const { return (tjs_int)page.count(); }
 	tjs_int delayOf(tjs_int i) const { return (tjs_int)(i * step); }
 
 	bool conf1(const char *a, const char *b, tTJSVariant &out) const {
@@ -81,12 +82,13 @@ static tjs_error TJS_INTF_METHOD tr_setRenderSize(tTJSVariant *, tjs_int n, tTJS
 	GET_SELF; if (n < 2) return TJS_E_BADPARAMCOUNT;
 	s->opt.width = p[0]->Type() == tvtVoid ? 0 : (int)(tjs_int)*p[0];
 	s->opt.height = p[1]->Type() == tvtVoid ? 0 : (int)(tjs_int)*p[1];
+	s->page.setSize();
 	return TJS_S_OK;
 }
 static tjs_error TJS_INTF_METHOD tr_setOption(tTJSVariant *, tjs_int n, tTJSVariant **p, iTJSDispatch2 *objthis) {
 	GET_SELF; if (n >= 1) s->readConfig(*p[0]); return TJS_S_OK;
 }
-static tjs_error TJS_INTF_METHOD tr_clear(tTJSVariant *, tjs_int, tTJSVariant **, iTJSDispatch2 *objthis) { GET_SELF; if (s->count()) TVPAddLog(ttstr(TJS_W("[k2text] clear obj=")) + ttstr((tjs_int)((tjs_uintptr_t)s & 0xFFFFF)) + TJS_W(" huruf=") + ttstr(s->count())); if (s->opt.height > 500 && s->count()) TVPAddLog(ttstr(TJS_W("[k2text] pemanggil clear: ")) + TJSGetStackTraceString(12, TJS_W(" <- "))); s->layout.clear(); s->over = false; s->step = 0; return TJS_S_OK; }
+static tjs_error TJS_INTF_METHOD tr_clear(tTJSVariant *, tjs_int, tTJSVariant **, iTJSDispatch2 *objthis) { GET_SELF; if (s->count()) TVPAddLog(ttstr(TJS_W("[k2text] clear obj=")) + ttstr((tjs_int)((tjs_uintptr_t)s & 0xFFFFF)) + TJS_W(" huruf=") + ttstr(s->count())); if (s->opt.height > 500 && s->count()) TVPAddLog(ttstr(TJS_W("[k2text] pemanggil clear: ")) + TJSGetStackTraceString(12, TJS_W(" <- "))); s->page.clear(); s->step = 0; return TJS_S_OK; }
 static tjs_error TJS_INTF_METHOD tr_setFont(tTJSVariant *, tjs_int n, tTJSVariant **p, iTJSDispatch2 *objthis) {
 	GET_SELF; tTJSVariant v;
 	if (n >= 1 && p[0]->Type() == tvtObject && getMember(p[0]->AsObjectNoAddRef(), TJS_W("face"), v)) s->fontFace = ttstr(v).c_str();
@@ -156,6 +158,7 @@ static tjs_error TJS_INTF_METHOD tr_render(tTJSVariant *result, tjs_int n, tTJSV
 		if (TJS_SUCCEEDED(objthis->FuncCall(0, TJS_W("onGetTextWidth"), NULL, &r, 2, a, objthis)) && r.Type() != tvtVoid) return (int)(tjs_int)r;
 		return (unsigned)ch[0] < 0x2E80 ? st.size * 11 / 20 : st.size;   // cadangan bila callback tidak ada
 	};
+	s->page.beginRender(WS(text.c_str()));
 	bool fit = s->layout.append(WS(text.c_str()), def, s->opt, measure);
 	// diagnosis penumpukan teks mode novel: urutan clear/render per objek
 	TVPAddLog(ttstr(TJS_W("[k2text] render obj=")) + ttstr((tjs_int)((tjs_uintptr_t)s & 0xFFFFF)) + TJS_W(" total=") + ttstr(s->count()) +
@@ -204,20 +207,22 @@ static tjs_error TJS_INTF_METHOD tr_getCharacters(tTJSVariant *result, tjs_int n
 	GET_SELF;
 	tjs_int start = n >= 1 && p[0]->Type() != tvtVoid ? (tjs_int)*p[0] : 0;
 	tjs_int count = n >= 2 && p[1]->Type() != tvtVoid ? (tjs_int)*p[1] : 0;
-	tjs_int total = (tjs_int)s->layout.chars.size();
+	tjs_int total = s->count(), base = (tjs_int)s->page.base;
 	if (start < 0) start = 0;
 	tjs_int end = count > 0 && start + count < total ? start + count : total;
 	iTJSDispatch2 *a = TJSCreateArrayObject();
-	for (tjs_int i = start, k = 0; i < end; i++, k++) { tTJSVariant e = charToDict(s->layout.chars[(size_t)i], s->opt, s->delayOf(i), s->yShift()); a->PropSetByNum(TJS_MEMBERENSURE, k, &e, a); }
+	for (tjs_int i = start, k = 0; i < end; i++, k++) { tTJSVariant e = charToDict(s->layout.chars[(size_t)(base + i)], s->opt, s->delayOf(i), s->yShift()); a->PropSetByNum(TJS_MEMBERENSURE, k, &e, a); }
+	s->page.fresh = true;
 	if (result) *result = tTJSVariant(a, a);
 	a->Release();
 	return TJS_S_OK;
 }
 
 static int bound(Self *s, int which) {
-	if (s->layout.chars.empty()) return 0;
+	if (s->count() <= 0) return 0;
 	int v = which < 2 ? 1 << 28 : -(1 << 28);
-	for (auto &c : s->layout.chars) {
+	for (size_t i = s->page.base; i < s->layout.chars.size(); i++) {
+		const auto &c = s->layout.chars[i];
 		int q = which == 0 ? c.x : which == 1 ? c.y : which == 2 ? c.x + c.w : c.y + c.st.size;
 		v = which < 2 ? (q < v ? q : v) : (q > v ? q : v);
 	}
