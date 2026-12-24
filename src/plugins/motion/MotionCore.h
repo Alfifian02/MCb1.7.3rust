@@ -210,7 +210,9 @@ inline double bezier(const psb::Value *curve, double u) {
 
 struct State { double coord[3] = {0, 0, 0}, zx = 1, zy = 1, angle = 0, opa = 255, ox = 0, oy = 0; std::string src; bool hasSrc = false; int bm = 0; double srcStart = 0, srcOffset = 0; };
 // Pencari sub-motion untuk layer tipe 3 (src "motion/<objek>/<motion>"): kembalikan daftar layer + lastTime.
-typedef std::function<const psb::Value *(const std::string &src, double &lastTime)> SubMotion;
+// `motionObj` (keluaran) = objek motion, dipakai untuk membaca `parameter`.
+typedef std::function<const psb::Value *(const std::string &src, double &lastTime, const psb::Value *&motionObj)> SubMotion;
+typedef std::map<std::string, double> Vars;   // diisi Motion.Player.setVariable
 
 inline double numOr(const psb::Value *c, const char *k, double def) { const psb::Value *v = c ? c->get(k) : nullptr; return (v && v->isNum()) ? v->num() : def; }
 inline void coordOf(const psb::Value *c, double out[3]) {
@@ -219,6 +221,25 @@ inline void coordOf(const psb::Value *c, double out[3]) {
 	if (v && v->t == psb::Value::Arr) for (size_t k = 0; k < 3 && k < v->a.size(); k++) out[k] = v->a[k].num();
 }
 inline double lerp(double a, double b, double e) { return a + (b - a) * e; }
+
+// [k2-S30] Motion berparameter (mis. logo_sel dengan id "language"): frame dipilih oleh nilai variabel, BUKAN oleh waktu.
+// posisi = (nilai - rangeBegin) / (rangeEnd - rangeBegin) * division. Variabel yang belum diset bernilai 0.
+// Disimpulkan dari data title_bg*.mtn Angelic Chaos (frame 0..3 = logo jp/en/cn/tw); hanya parameter pertama yang dipakai.
+inline bool parameterTime(const psb::Value *motionObj, const Vars *vars, double &pos) {
+	const psb::Value *pl = motionObj ? motionObj->get("parameter") : nullptr;
+	if (!pl || pl->t != psb::Value::Arr || pl->a.empty() || pl->a[0].t != psb::Value::Obj) return false;
+	const psb::Value &p = pl->a[0];
+	const psb::Value *id = p.get("id");
+	if (!id || id->t != psb::Value::Str || numOr(&p, "enabled", 1) == 0) return false;
+	double v = 0;
+	if (vars) { Vars::const_iterator it = vars->find(id->s); if (it != vars->end()) v = it->second; }
+	double b = numOr(&p, "rangeBegin", 0), e = numOr(&p, "rangeEnd", 0), div = numOr(&p, "division", e - b);
+	pos = (e != b) ? (v - b) / (e - b) * div : 0;
+	if (numOr(&p, "discretization", 0) != 0) pos = std::floor(pos + 0.5);
+	double last = numOr(motionObj, "lastTime", 0);
+	pos = std::max(0.0, std::min(pos, std::max(last - 0.001, 0.0)));
+	return true;
+}
 
 // Keadaan layer pada waktu t; false bila layer tidak aktif (belum mulai / frame kosong).
 inline bool frameState(const psb::Value &layer, double t, State &st) {
@@ -273,9 +294,10 @@ struct DrawCmd {
 // Kumpulkan perintah gambar (bawah -> atas) untuk satu motion pada waktu t. `origin` = pemetaan koordinat motion ke kanvas
 // (mis. translasi ke tengah layar). `iconOrigin(src, &ox, &oy)` memberi titik tumpu ikon; false = ikon tidak ada (dilewati).
 template <class IconOrigin>
-void collect(const psb::Value &layers, double t, const Mat origin, IconOrigin iconOrigin, std::vector<DrawCmd> &out, int depthLimit = 32, const SubMotion &sub = SubMotion()) {
+void collect(const psb::Value &layers, double t, const Mat origin, IconOrigin iconOrigin, std::vector<DrawCmd> &out, int depthLimit = 32, const SubMotion &sub = SubMotion(),
+		const Vars *vars = nullptr, const psb::Value *motionObj = nullptr) {
 	struct Rec {
-		static void run(const psb::Value &layer, const Mat parent, double opaParent, double t, IconOrigin &io, std::vector<DrawCmd> &out, int depth, int limit, const SubMotion &sub) {
+		static void run(const psb::Value &layer, const Mat parent, double opaParent, double t, double clock, bool param, IconOrigin &io, std::vector<DrawCmd> &out, int depth, int limit, const SubMotion &sub, const Vars *vars) {
 			if (depth > limit) return;
 			// [k2-S29] Field "visible" pada layer SENGAJA diabaikan. Bukti dari .mtn LimeLight: kedua layer title_logo di semua judul
 			// bertanda visible=0 padahal di versi PC logo tampil; di versi trial seluruh grup ilustrasi judul juga visible=0.
@@ -297,20 +319,26 @@ void collect(const psb::Value &layers, double t, const Mat origin, IconOrigin ic
 			}
 			if (ty && ty->integer() == 3 && st.hasSrc && sub) {
 				double last = 0;
-				const psb::Value *ls = sub(st.src, last);
+				const psb::Value *mo = nullptr;
+				const psb::Value *ls = sub(st.src, last, mo);
 				if (ls && ls->t == psb::Value::Arr) {
 					// ASUMSI: waktu lokal = sejak frame mulai + timeOffset, dijepit ke [0, lastTime-1]
-					double lt = std::max(0.0, std::min(t - st.srcStart + st.srcOffset, std::max(last - 1.0, 0.0)));
+					// Di motion berparameter, waktu frame hanyalah posisi parameter; anak memakai waktu berjalan induknya.
+					const double elapsed = std::max(0.0, (param ? clock : clock - st.srcStart) + st.srcOffset);
+					double lt = std::min(elapsed, std::max(last - 1.0, 0.0)), pos = 0;
+					const bool childParam = parameterTime(mo, vars, pos);
 					Mat T = {{1, 0, -st.ox}, {0, 1, -st.oy}}, S; matMul(M, T, S);
-					for (size_t k = 0; k < ls->a.size(); k++) run(ls->a[k], S, opa, lt, io, out, depth + 1, limit, sub);
+					for (size_t k = 0; k < ls->a.size(); k++) run(ls->a[k], S, opa, childParam ? pos : lt, childParam ? elapsed : lt, childParam, io, out, depth + 1, limit, sub, vars);
 				}
 			}
 			const psb::Value *ch = layer.get("children");
-			if (ch && ch->t == psb::Value::Arr) for (size_t k = 0; k < ch->a.size(); k++) run(ch->a[k], M, opa, t, io, out, depth + 1, limit, sub);
+			if (ch && ch->t == psb::Value::Arr) for (size_t k = 0; k < ch->a.size(); k++) run(ch->a[k], M, opa, t, clock, param, io, out, depth + 1, limit, sub, vars);
 		}
 	};
 	if (layers.t != psb::Value::Arr) return;
-	for (size_t k = 0; k < layers.a.size(); k++) Rec::run(layers.a[k], origin, 1.0, t, iconOrigin, out, 0, depthLimit, sub);
+	double pos = 0;
+	const bool param = parameterTime(motionObj, vars, pos);
+	for (size_t k = 0; k < layers.a.size(); k++) Rec::run(layers.a[k], origin, 1.0, param ? pos : t, t, param, iconOrigin, out, 0, depthLimit, sub, vars);
 }
 
 } // namespace motion

@@ -149,6 +149,8 @@ struct Playback {
 	std::shared_ptr<Scene> scene;
 	std::string chara, label;
 	const psb::Value *layers = nullptr;
+	const psb::Value *motionObj = nullptr;
+	Vars vars;   // bertahan melewati play() berikutnya
 	double t = 0, lastTime = 0, loopTime = -1;
 	bool active = false, finished = false;
 
@@ -158,6 +160,7 @@ struct Playback {
 		const psb::Value *m = sc->findMotion(wantChara.empty() ? sc->defaultChara() : wantChara, wantLabel, fc);
 		if (!m) return false;
 		scene = sc; chara = fc; label = wantLabel;
+		motionObj = m;
 		const psb::Value *ly = m->get("layer"); layers = (ly && ly->t == psb::Value::Arr) ? ly : nullptr;
 		lastTime = numOr(m, "lastTime", 0); loopTime = numOr(m, "loopTime", -1);
 		t = 0; active = true; finished = false;
@@ -426,7 +429,7 @@ inline bool coveredBy(const Icon &I, const Mat m, double opacity, int dw, int dh
 inline void collectPlayback(Playback &pb, const Mat root, std::vector<DrawCmd> &cmds) {
 	Scene &sc = *pb.scene;
 	auto io = [&](const std::string &s, double &ox, double &oy) { return sc.iconOrigin(s, ox, oy); };
-	SubMotion sub = [&](const std::string &src, double &last) -> const psb::Value * {   // "motion/<objek>/<motion>"
+	SubMotion sub = [&](const std::string &src, double &last, const psb::Value *&mo) -> const psb::Value * {   // "motion/<objek>/<motion>"
 		size_t a = src.find('/'), b = a == std::string::npos ? a : src.find('/', a + 1);
 		if (b == std::string::npos || src.compare(0, a, "motion") != 0) return nullptr;
 		const psb::Value *o = sc.file.root.get("object");
@@ -435,9 +438,10 @@ inline void collectPlayback(Playback &pb, const Mat root, std::vector<DrawCmd> &
 		o = o ? o->get(src.substr(b + 1).c_str()) : nullptr;
 		if (!o) return nullptr;
 		last = numOr(o, "lastTime", 0);
+		mo = o;
 		return o->get("layer");
 	};
-	collect(*pb.layers, pb.evalTime(), root, io, cmds, 32, sub);
+	collect(*pb.layers, pb.evalTime(), root, io, cmds, 32, sub, &pb.vars, pb.motionObj);
 }
 
 // [k2-S27] true bila satu lapisan buram menutup SELURUH tujuan: hasil tidak bergantung pada isi lama, jadi layer tidak perlu dibaca.

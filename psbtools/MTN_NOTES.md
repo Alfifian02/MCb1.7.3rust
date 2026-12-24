@@ -66,3 +66,7 @@ Status: **terverifikasi** = diuji pada berkas nyata (title_bg.mtn, sd302.mtn, ev
 
 ## Catatan S29: field "visible" pada layer
 - Diabaikan oleh renderer. Semua title_bg*.mtn LimeLight menandai layer title_logo visible=0; versi trial juga menandai seluruh grup ilustrasi. Inferensi: tanda milik editor. Belum dicek pada .mtn Angelic Chaos.
+
+## Catatan S30: parameter motion
+- motion.parameter = [{id, rangeBegin, rangeEnd, division, discretization, enabled}]. Bila ada, frame layer dipilih oleh nilai variabel (Player.setVariable); animasi sub-motion di dalamnya tetap memakai waktu berjalan induk.
+- Terlihat di title_bg*.mtn Angelic Chaos: logo/logo_sel, logomove_sel, logoflash_sel (language 0..3 = jp,en,cn,tw). Inferensi dari data.

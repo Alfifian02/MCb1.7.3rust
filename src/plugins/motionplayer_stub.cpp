@@ -211,7 +211,7 @@ struct MotionStub {};
 
 // ---------------------------------------------------------------- daftar member (X-macro)
 // Method Motion.Player yang NYATA (S19): ditulis tangan di bawah.
-#define PLAYER_METHODS_REAL(X) X(play) X(stop) X(skip) X(skipToSync) X(progress) X(draw) X(setDrawAffineTranslateMatrix)
+#define PLAYER_METHODS_REAL(X) X(play) X(stop) X(skip) X(skipToSync) X(progress) X(draw) X(setDrawAffineTranslateMatrix) X(setVariable) X(getVariable)
 
 // Method Motion.Player yang masih logging saja.
 #define PLAYER_METHODS_LOG(X) \
@@ -228,7 +228,7 @@ struct MotionStub {};
 	X(serialize) X(unserialize) \
 	X(initPhysics) X(startWind) X(setCoord) X(setScale) X(setRotate) X(setRot) X(setColor) \
 	X(playTimeline) X(stopTimeline) X(fadeOutTimeline) X(isTimelinePlaying) \
-	X(setTimelineBlendRatio) X(getTimelineBlendRatio) X(getVariable) X(setVariable) \
+	X(setTimelineBlendRatio) X(getTimelineBlendRatio) \
 	X(getMainTimelineLabelAt) X(getDiffTimelineLabelAt) \
 	X(getPlayingTimelineLabelAt) X(getPlayingTimelineFlagsAt) \
 	X(countMainTimelines) X(countDiffTimelines) X(countPlayingTimelines)
@@ -466,6 +466,24 @@ static tjs_error TJS_INTF_METHOD pr_skip(tTJSVariant *r, tjs_int n, tTJSVariant 
 static tjs_error TJS_INTF_METHOD pr_skipToSync(tTJSVariant *r, tjs_int n, tTJSVariant **p, MotionPlayerStub *s) {
 	logCall("Motion.Player.skipToSync", n, p);
 	if (s && s->pb.active && s->pb.loopTime < 0) { s->pb.t = s->pb.lastTime; s->pb.finished = true; }
+	return TJS_S_OK;
+}
+
+// [k2-S30] Variabel motion (mis. "language"): menentukan frame pada motion berparameter.
+static tjs_error TJS_INTF_METHOD pr_setVariable(tTJSVariant *r, tjs_int n, tTJSVariant **p, MotionPlayerStub *s) {
+	logCall("Motion.Player.setVariable", n, p);
+	if (n < 2 || !s) return TJS_S_OK;
+	if (p[1]->Type() != tvtInteger && p[1]->Type() != tvtReal) return TJS_S_OK;
+	s->pb.vars[toUtf8(ttstr(*p[0]))] = (double)*p[1];
+	s->lastKey.valid = false; s->cacheValid = false; s->frameValid = false;
+	return TJS_S_OK;
+}
+static tjs_error TJS_INTF_METHOD pr_getVariable(tTJSVariant *r, tjs_int n, tTJSVariant **p, MotionPlayerStub *s) {
+	logCall("Motion.Player.getVariable", n, p);
+	if (r && s && n >= 1) {
+		auto it = s->pb.vars.find(toUtf8(ttstr(*p[0])));
+		*r = (tjs_real)(it != s->pb.vars.end() ? it->second : 0);
+	}
 	return TJS_S_OK;
 }
 
