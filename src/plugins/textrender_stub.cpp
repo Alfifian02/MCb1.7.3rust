@@ -253,6 +253,10 @@ static tjs_error TJS_INTF_METHOD tr_get_##name(tTJSVariant *r, tjs_int, tTJSVari
 static tjs_error TJS_INTF_METHOD tr_set_##name(tTJSVariant *, tjs_int n, tTJSVariant **p, iTJSDispatch2 *objthis) { GET_SELF; if (n >= 1) s->conf[#name] = *p[0]; return TJS_S_OK; }
 CONF_PROP(vertical, (tjs_int)0) CONF_PROP(defaultFace, ttstr(TJS_W("user"))) CONF_PROP(defaultFontSize, (tjs_int)24) CONF_PROP(defaultLineSpacing, (tjs_int)4)
 CONF_PROP(defaultRubySize, (tjs_int)10) CONF_PROP(defaultChColor, (tjs_int)0xFFFFFF) CONF_PROP(defaultAlign, (tjs_int)-1) CONF_PROP(defaultValign, (tjs_int)-1)
+// [k2-S31] textrender.tjs:setDefaultFromMessageLayer menulis properti ini LANGSUNG ke objek (bukan lewat setDefault). Tanpa properti
+// native, nilainya jadi anggota skrip yang tidak pernah dibaca render() -> teks isi selalu tanpa bayangan/garis tepi.
+CONF_PROP(defaultBold, (tjs_int)0) CONF_PROP(defaultShadow, (tjs_int)0) CONF_PROP(defaultShadowColor, (tjs_int)0)
+CONF_PROP(defaultEdge, (tjs_int)0) CONF_PROP(defaultEdgeColor, (tjs_int)0) CONF_PROP(defaultRubyOffset, (tjs_int)0) CONF_PROP(defaultPitch, (tjs_int)0)
 
 static tjs_error TJS_INTF_METHOD tr_ro(tTJSVariant *, tjs_int, tTJSVariant **, iTJSDispatch2 *) { return TJS_E_ACCESSDENYED; }
 
@@ -280,6 +284,8 @@ NCB_REGISTER_CLASS_DIFFER(TextRenderBase, TextRenderBaseNative) {
 #define REG_RW(n) RawCallback(TJS_W(#n), &tr_get_##n, &tr_set_##n, 0)
 	REG_RW(fontScale); REG_RW(vertical); REG_RW(defaultFace); REG_RW(defaultFontSize); REG_RW(defaultLineSpacing);
 	REG_RW(defaultRubySize); REG_RW(defaultChColor); REG_RW(defaultAlign); REG_RW(defaultValign);
+	REG_RW(defaultBold); REG_RW(defaultShadow); REG_RW(defaultShadowColor); REG_RW(defaultEdge); REG_RW(defaultEdgeColor);
+	REG_RW(defaultRubyOffset); REG_RW(defaultPitch);
 	RawCallback(TJS_W("renderLeft"), &tr_get_left, &tr_ro, 0);
 	RawCallback(TJS_W("renderTop"), &tr_get_top, &tr_ro, 0);
 	RawCallback(TJS_W("renderRight"), &tr_get_right, &tr_ro, 0);

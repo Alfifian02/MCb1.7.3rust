@@ -25,4 +25,11 @@ t.setDefault(%[ align: 1, valign: 0 ]); check("align", t.defaultAlign == 1 && t.
 t.render(50, 20, new MockFont(), "satu dua tiga empat", 0, void, 0, 0, 0); check("overflow", t.renderOver);
 var target = %[ drawText: function(*) {}, font: new MockFont() ];
 t.redraw(target, 0, 0); check("rect", t.getRect().width > 0);
+// [k2-S31] properti gaya dari message layer harus sampai ke huruf
+var ml = %[ defaultShadow: 1, defaultShadowColor: 0x102030, defaultEdge: 1, defaultEdgeColor: 0x405060, shadowOffsetX: 3 ];
+var u = new TextRender(); u.setFont(new MockFont()); u.setRenderSize(400, 200);
+u.setDefaultFromMessageLayer(ml, true); u.render(400, 200, new MockFont(), "x", 0, void, 0, 0, 0);
+var uc = new LangRender(kag); uc.setFont(new MockFont()); uc.setRenderSize(400, 200); uc.setDefaultFromMessageLayer(ml, true);
+uc.render(%[ text: "ab" ], 0, 0); var ch = uc.getCharacters(0, 0)[0];
+check("shadow", ch.shadow == 1 && ch.shadowColor == 0x102030); check("edge", ch.edge == 1 && ch.edgeColor == 0x405060);
 out("SELESAI gagal=" + fails);
