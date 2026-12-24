@@ -8,6 +8,7 @@
 #include <math.h>
 #include "MsgIntf.h"
 #include "FontSystem.h"
+#include "FontImpl.h"
 #include <complex>
 
 extern void TVPUninitializeFreeFont();
@@ -102,6 +103,8 @@ void FreeTypeFontRasterizer::ApplyFont( const tTVPFont& font ) {
 		Face = new tFreeTypeFace( stdname, opt );
 		recreate = true;
 	}
+	// [k2-S32] koreksi baseline hanya untuk font bawaan/pengganti; font asli milik game tidak diubah
+	Face->FitEmBox = (stdname == TVPGetDefaultFontName());
 	Face->SetHeight( font.Height < 0 ? -font.Height : font.Height );
 	if( recreate == false ) {
 		if( font.Flags & TVP_TF_ITALIC ) {

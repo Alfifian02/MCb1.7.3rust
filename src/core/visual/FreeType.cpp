@@ -527,7 +527,7 @@ tTVPCharacterData * tFreeTypeFace::GetGlyphFromCharcode(tjs_char code)
 
 		// tGlyphBitmap を作成して返す
 		//int baseline = (int)(FTFace->height + FTFace->descender) * FTFace->size->metrics.y_ppem / FTFace->units_per_EM;
-		int baseline = (int)( FTFace->ascender ) * FTFace->size->metrics.y_ppem / FTFace->units_per_EM;
+		int baseline = GetAscent();
 
 		glyph_bmp = new tTVPCharacterData(
 			ft_bmp->buffer,
@@ -579,7 +579,7 @@ bool tFreeTypeFace::GetGlyphRectFromCharcode( tTVPRect& rt, tjs_char code, tjs_i
 	if( !LoadGlyphSlotFromCharcode(code) )
 		return false;
 
-	int baseline = (int)( FTFace->ascender ) * FTFace->size->metrics.y_ppem / FTFace->units_per_EM;
+	int baseline = GetAscent();
 	/*
 	FT_Render_Glyph でレンダリングしないと以下の各値は取得できない
 	tjs_int t = baseline - FTFace->glyph->bitmap_top;

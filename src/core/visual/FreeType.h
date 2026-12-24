@@ -87,17 +87,22 @@ public:
 		return static_cast<tjs_char>( FT_Get_First_Char( FTFace, &gindex ) );
 	}
 
+	// [k2-S32] Font pengganti (mis. DroidSansFallback: ascender 1,04 em, total 1,31 em) menaruh baseline di bawah kotak setinggi
+	// font.height yang dipakai tata letak game (dirancang untuk font dengan kotak = 1 em), sehingga bawah huruf terpotong.
+	// Bila FitEmBox aktif dan kotak baris > 1 em, baseline diskalakan agar ascender+descender muat dalam 1 em.
+	bool FitEmBox = false;
 	tjs_int GetAscent() const {
 		tjs_int ppem = FTFace->size->metrics.y_ppem;
 		tjs_int upe = FTFace->units_per_EM;
-		return FTFace->ascender * ppem / upe;
+		tjs_int box = FTFace->ascender - FTFace->descender;   // descender bernilai negatif
+		return FTFace->ascender * ppem / (FitEmBox && box > upe ? box : upe);
 	}
 	void GetUnderline( tjs_int& pos, tjs_int& thickness ) const {
 		tjs_int ppem = FTFace->size->metrics.y_ppem;
 		tjs_int upe = FTFace->units_per_EM;
 		tjs_int liney = 0; //‰ºü‚ÌˆÊ’u
 		tjs_int height = FT_PosToInt( FTFace->size->metrics.height );
-		liney = ((FTFace->ascender-FTFace->underline_position) * ppem) / upe;
+		liney = GetAscent() - (FTFace->underline_position * ppem) / upe;
 		thickness = (FTFace->underline_thickness * ppem) / upe;
 		if( thickness < 1 ) thickness = 1;
 		if( liney > height ) {
@@ -110,7 +115,7 @@ public:
 		tjs_int upe = FTFace->units_per_EM;
 		thickness = FTFace->underline_thickness * ppem / upe;
 		if( thickness < 1 ) thickness = 1;
-		pos = FTFace->ascender * 7 * ppem / (10 * upe);
+		pos = GetAscent() * 7 / 10;
 	}
 	tTVPCharacterData * GetGlyphFromCharcode(tjs_char code);
 	bool GetGlyphRectFromCharcode(struct tTVPRect& rt, tjs_char code, tjs_int& advancex, tjs_int& advancey );
