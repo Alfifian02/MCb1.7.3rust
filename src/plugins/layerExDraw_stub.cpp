@@ -20,7 +20,7 @@ TJS_W("class K2GdiPath {")
 TJS_W("  var segs;")
 TJS_W("  function K2GdiPath() { segs = []; }")
 TJS_W("  function drawLine(x1, y1, x2, y2) { segs.add([x1, y1, x2, y2]); }")
-TJS_W("  function drawLines(p) { for (var i = 3; i < p.count; i += 2) drawLine(p[i-3], p[i-2], p[i-1], p[i]); }")
+TJS_W("  function drawLines(p) { var f = k2gdiFlat(p); for (var i = 3; i < f.count; i += 2) drawLine(f[i-3], f[i-2], f[i-1], f[i]); }")
 TJS_W("  function drawBezier(x1, y1, a, b, c, d, x2, y2) { drawLine(x1, y1, x2, y2); }")
 TJS_W("  function drawRectangle(x, y, w, h) { drawLines([x,y, x+w,y, x+w,y+h, x,y+h, x,y]); }")
 TJS_W("  function drawArc() {} function startFigure() {} function closeFigure() {}")
@@ -42,7 +42,9 @@ TJS_W("  }")
 TJS_W("}")
 TJS_W("function k2gdiPath(app, path) { for (var i = 0; i < path.segs.count; i++) { var s = path.segs[i]; (global.k2gdiSeg incontextof this)(app, s[0], s[1], s[2], s[3]); } }")
 TJS_W("function k2gdiLine(app, x1, y1, x2, y2) { (global.k2gdiSeg incontextof this)(app, x1, y1, x2, y2); }")
-TJS_W("function k2gdiLines(app, p) { for (var i = 3; i < p.count; i += 2) (global.k2gdiSeg incontextof this)(app, p[i-3], p[i-2], p[i-1], p[i]); }")
+// skrip mengirim titik sebagai pasangan [[x,y],...] (scnchart_ui.tjs); bentuk deret angka juga diterima
+TJS_W("function k2gdiFlat(p) { if (p.count == 0 || typeof p[0] != 'Object') return p; var f = []; for (var i = 0; i < p.count; i++) { f.add(p[i][0]); f.add(p[i][1]); } return f; }")
+TJS_W("function k2gdiLines(app, p) { var f = k2gdiFlat(p); for (var i = 3; i < f.count; i += 2) (global.k2gdiSeg incontextof this)(app, f[i-3], f[i-2], f[i-1], f[i]); }")
 TJS_W("function k2gdiBezier(app, x1, y1, a, b, c, d, x2, y2) { (global.k2gdiSeg incontextof this)(app, x1, y1, x2, y2); }")
 TJS_W("function k2gdiRect(app, x, y, w, h) {")
 TJS_W("  for (var i = 0; i < app.brushes.count; i++) { var b = app.brushes[i]; if (typeof b.color == 'Integer') this.fillRect(int(x + b.ox), int(y + b.oy), int(w), int(h), b.color); }")
@@ -51,7 +53,7 @@ TJS_W("function k2gdiNop(a*) {}")
 TJS_W("var GdiPlus = %[ Appearance:K2GdiAppearance, Path:K2GdiPath, Matrix:K2GdiMatrix, LineCapRound:2, LineJoinRound:2 ];")
 TJS_W("Layer.drawPath = k2gdiPath; Layer.drawLine = k2gdiLine; Layer.drawLines = k2gdiLines; Layer.drawBezier = k2gdiBezier;")
 TJS_W("Layer.drawRectangle = k2gdiRect; Layer.drawArc = k2gdiNop; Layer.drawImageStretch = k2gdiNop;")
-TJS_W("Layer.resetTransform = k2gdiNop; Layer.getRecordImage = k2gdiNop;");
+TJS_W("Layer.resetTransform = k2gdiNop; Layer.setTransform = k2gdiNop; Layer.getRecordImage = k2gdiNop;");
 
 static void k2RegisterGdiPlus() { TVPExecuteScript(ttstr(K2_GDIPLUS)); }
 NCB_PRE_REGIST_CALLBACK(k2RegisterGdiPlus);

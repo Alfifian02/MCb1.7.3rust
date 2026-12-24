@@ -38,8 +38,11 @@ struct TextRenderBaseNative {
 	bool &over = page.over;
 	std::basic_string<tjs_char> fontFace;   // dari setFont(), sampai resetFont/resetStyle
 	TextRenderBaseNative() { opt.width = 0; opt.height = 0; }
-	tjs_int count() const { return (tjs_int)page.count(); }
-	tjs_int delayOf(tjs_int i) const { return (tjs_int)(i * step); }
+	tjs_int count() const { return (tjs_int)page.layout.chars.size(); }   // seluruh halaman
+	tjs_int newCount() const { return (tjs_int)page.count(); }              // huruf render terakhir
+	// [k2-S28] huruf lama pada halaman tampil seketika (jeda 0); hanya huruf baru yang diketik bertahap.
+	// Skrip membersihkan layer lalu menggambar ulang daftar ini, jadi huruf lama WAJIB ikut dikembalikan.
+	tjs_int delayOf(tjs_int i) const { tjs_int b = (tjs_int)page.base; return i < b ? 0 : (tjs_int)((i - b) * step); }
 
 	bool conf1(const char *a, const char *b, tTJSVariant &out) const {
 		std::map<std::string, tTJSVariant>::const_iterator it = conf.find(a);
@@ -167,7 +170,7 @@ static tjs_error TJS_INTF_METHOD tr_render(tTJSVariant *result, tjs_int n, tTJSV
 	// render(teks, indent, diff, all, ..): waktu kemunculan huruf
 	double diff = n >= 3 && p[2]->Type() != tvtVoid ? (tTVReal)*p[2] : 0;
 	double all = n >= 4 && p[3]->Type() != tvtVoid ? (tTVReal)*p[3] : 0;
-	s->step = s->confInt("ignore_delay", nullptr, 0) ? 0 : (all > 0 && s->count() > 0 ? all / s->count() : (diff > 0 ? diff : 0));
+	s->step = s->confInt("ignore_delay", nullptr, 0) ? 0 : (all > 0 && s->newCount() > 0 ? all / s->newCount() : (diff > 0 ? diff : 0));
 	if (result) *result = (tjs_int)(fit ? 1 : 0);
 	return TJS_S_OK;
 }
@@ -207,11 +210,11 @@ static tjs_error TJS_INTF_METHOD tr_getCharacters(tTJSVariant *result, tjs_int n
 	GET_SELF;
 	tjs_int start = n >= 1 && p[0]->Type() != tvtVoid ? (tjs_int)*p[0] : 0;
 	tjs_int count = n >= 2 && p[1]->Type() != tvtVoid ? (tjs_int)*p[1] : 0;
-	tjs_int total = s->count(), base = (tjs_int)s->page.base;
+	tjs_int total = s->count();
 	if (start < 0) start = 0;
 	tjs_int end = count > 0 && start + count < total ? start + count : total;
 	iTJSDispatch2 *a = TJSCreateArrayObject();
-	for (tjs_int i = start, k = 0; i < end; i++, k++) { tTJSVariant e = charToDict(s->layout.chars[(size_t)(base + i)], s->opt, s->delayOf(i), s->yShift()); a->PropSetByNum(TJS_MEMBERENSURE, k, &e, a); }
+	for (tjs_int i = start, k = 0; i < end; i++, k++) { tTJSVariant e = charToDict(s->layout.chars[(size_t)i], s->opt, s->delayOf(i), s->yShift()); a->PropSetByNum(TJS_MEMBERENSURE, k, &e, a); }
 	s->page.fresh = true;
 	if (result) *result = tTJSVariant(a, a);
 	a->Release();

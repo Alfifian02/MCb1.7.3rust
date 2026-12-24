@@ -242,7 +242,7 @@ struct MotionStub {};
 	X(debugPrint) X(queuing) X(directEdit) X(selectorEnabled) \
 	X(tickCount) X(frameTickCount) X(cameraActive) X(stereovisionActive) \
 	X(resourceManager) X(stealthChara) X(stealthMotion) X(defaultSyncActive) \
-	X(defaultTransformOrder) X(outsideFactor) X(syncActive) X(allplaying) \
+	X(defaultTransformOrder) X(outsideFactor) X(syncActive) \
 	X(syncWaiting) X(hasCamera) X(hitThreshold) \
 	X(tags) X(scale) \
 	X(bustScale) X(hairScale) X(partsScale) X(meshDivisionRatio) X(outline) X(smoothing) \
@@ -653,6 +653,8 @@ NCB_REGISTER_SUBCLASS(MotionPlayerStub) {
 	NCB_PROPERTY_RAW_CALLBACK(variableKeys, &pg_variableKeys, &ps_variableKeys, 0);
 	NCB_PROPERTY_RAW_CALLBACK(motion,    &pg_motion,    &ps_motion,    0);
 	NCB_PROPERTY_RAW_CALLBACK(playing,   &pg_playing,   &ps_readonly,  0);
+	// [k2-S28] AffineSourceMotion.isFlip() membaca allplaying: tanpa ini motion layar (judul/logo game) berhenti di frame 0.
+	NCB_PROPERTY_RAW_CALLBACK(allplaying, &pg_playing,   &ps_readonly,  0);
 	NCB_PROPERTY_RAW_CALLBACK(animating, &pg_animating, &ps_readonly,  0);
 	NCB_PROPERTY_RAW_CALLBACK(loopTime,  &pg_loopTime,  &ps_readonly,  0);
 	NCB_PROPERTY_RAW_CALLBACK(chara,     &pg_chara,     &ps_chara,     0);
