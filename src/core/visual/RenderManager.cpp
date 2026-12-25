@@ -1,5 +1,6 @@
 #include "RenderManager.h"
 #include "k2perf.h"   // [k2perf]
+#include "K2Resize.h"   // [k2-S50]
 #include "renderer/CCTexture2D.h"
 typedef cocos2d::Texture2D::PixelFormat CCPixelFormat;
 #include "MsgIntf.h"
@@ -2797,14 +2798,16 @@ public:
 			// TODO multithreaded
 			sws_scale(img_convert_ctx, &sdata, &spitch, 0, sh, &ddata, &dpitch);
 #else
-			// [k2-S49] OpenCV hanya memakai 2 thread di HP 8 inti; samakan dengan engine (sekali saja)
-			static const bool k2cv = (cv::setNumThreads(TVPGetThreadNum()), true); (void)k2cv;
-			{ char k2tag[24]; snprintf(k2tag, sizeof(k2tag), "skala-m%d-t%d", (int)StretchType, cv::getNumThreads());
-			k2perf::Draw k2d_(k2perf::SKALA, k2tag, sw, sh, dw, dh); // [k2perf]
-			cv::Size dsize(dw, dh);
-			cv::Mat src_img(sh, sw, CV_8UC4, (void*)sdata, spitch);
-			cv::Mat dst_img(dh, dw, CV_8UC4, (void*)ddata, dpitch);
-			cv::resize(src_img, dst_img, dsize, 0, 0, cvFlags[StretchType]);
+			// [k2-S50] pengecilan area dibagi ke semua inti sendiri (OpenCV di sini hanya 2 thread)
+			bool k2area = cvFlags[StretchType] == cv::INTER_AREA && dw <= sw && dh <= sh;
+			{ k2perf::Draw k2d_(k2perf::SKALA, k2area ? "skala-k2" : "skala-cv", sw, sh, dw, dh); // [k2perf]
+			  if (!k2area || !k2resize::areaDown(sdata, spitch, sw, sh, ddata, dpitch, dw, dh, TVPGetThreadNum(),
+					[](int n, const std::function<void(int)> &f) { TVPExecThreadTask(n, f); })) {
+				cv::Size dsize(dw, dh);
+				cv::Mat src_img(sh, sw, CV_8UC4, (void*)sdata, spitch);
+				cv::Mat dst_img(dh, dw, CV_8UC4, (void*)ddata, dpitch);
+				cv::resize(src_img, dst_img, dsize, 0, 0, cvFlags[StretchType]);
+			  }
 			}
 #endif
 			tTVPRect rc(0, 0, dw, dh);
