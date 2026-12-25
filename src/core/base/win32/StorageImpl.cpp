@@ -8,6 +8,7 @@
 //---------------------------------------------------------------------------
 // Universal Storage System
 //---------------------------------------------------------------------------
+#include "AsyncSave.h"   // [k2-S45]
 #include "k2perf.h"   // [k2perf]
 #include "tjsCommHead.h"
 
@@ -183,6 +184,7 @@ void TJS_INTF_METHOD tTVPFileMedia::GetListAt(const ttstr &_name, iTVPStorageLis
 {
 	ttstr name(_name);
 	GetLocalName(name);
+	k2async::waitDir(name.AsStdString().c_str());   // [k2-S45]
 #if 0
 	name += TJS_W("*.*");
 
@@ -484,6 +486,7 @@ ttstr TVPGetTemporaryName()
 //---------------------------------------------------------------------------
 bool TVPRemoveFile(const ttstr &name)
 {
+	k2async::wait(name.AsStdString().c_str());   // [k2-S45]
     tTJSNarrowStringHolder holder(name.c_str());
     return !remove(holder);
 }
@@ -496,6 +499,7 @@ bool TVPRemoveFile(const ttstr &name)
 //---------------------------------------------------------------------------
 bool TVPRemoveFolder(const ttstr &name)
 {
+	k2async::wait(name.AsStdString().c_str());   // [k2-S45]
     tTJSNarrowStringHolder holder(name.c_str());
     return !unlink(holder);
 }
@@ -741,6 +745,7 @@ tTVPLocalFileStream::tTVPLocalFileStream(const ttstr &origname,
     : MemBuffer(nullptr), FileName(localname), Handle(-1)
 {
 	tjs_uint32 access = flag & TJS_BS_ACCESS_MASK;
+	if(access != TJS_BS_WRITE) k2async::wait(localname.AsStdString().c_str());   // [k2-S45]
     if(access == TJS_BS_WRITE) {
         if (TVPCheckExistentLocalFile(localname)) {
         } else {

@@ -1,3 +1,4 @@
+#include "AsyncSave.h"   // [k2-S45]
 #include "AppDelegate.h"
 #include "MainScene.h"
 #include "ui/MainFileSelectorForm.h"
@@ -26,6 +27,7 @@ void TVPAppDelegate::applicationWillEnterForeground() {
 }
 
 void TVPAppDelegate::applicationDidEnterBackground() {
+	k2async::wait();   // [k2-S45]
 	::Application->OnDeactivate();
 	Director::getInstance()->stopAnimation();
 }

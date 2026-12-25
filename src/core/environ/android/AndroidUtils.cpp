@@ -1,3 +1,4 @@
+#include "AsyncSave.h"   // [k2-S45]
 #include "AndroidUtils.h"
 #include "minizip/unzip.h"
 #include "zlib.h"
@@ -753,6 +754,8 @@ static bool TVPWriteDataToFileJava(const std::string &filename, const void* data
 
 bool TVPWriteDataToFile(const ttstr &filepath, const void *data, unsigned int size) {
 	std::string filename = filepath.AsStdString();
+	if (k2async::write(filename, data, size)) return true;   // [k2-S45]
+	k2async::wait(filename.c_str());
 	cocos2d::FileUtils *fileutil = cocos2d::FileUtils::getInstance();
 	while (fileutil->isFileExist(filename)) {
 		// for number filename suffix issue
@@ -802,6 +805,7 @@ std::string TVPGetCurrentLanguage() {
 }
 
 void TVPExitApplication(int code) {
+	k2async::wait();   // [k2-S45]
 	TVPDeliverCompactEvent(TVP_COMPACT_LEVEL_MAX);
 	if (!TVPIsSoftwareRenderManager())
 		iTVPTexture2D::RecycleProcess();
@@ -830,6 +834,7 @@ void TVPShowIME(int x, int y, int w, int h) {
 void TVPProcessInputEvents() {}
 
 bool TVPDeleteFile(const std::string &filename) {
+	k2async::wait(filename.c_str());   // [k2-S45]
 	JniMethodInfo methodInfo;
 	if (JniHelper::getStaticMethodInfo(methodInfo, "org/tvp/kirikiri2/KR2Activity", "DeleteFile", "(Ljava/lang/String;)Z")) {
 		jstring jstr = methodInfo.env->NewStringUTF(filename.c_str());
@@ -842,6 +847,8 @@ bool TVPDeleteFile(const std::string &filename) {
 }
 
 bool TVPRenameFile(const std::string &from, const std::string &to) {
+	k2async::wait(from.c_str());   // [k2-S45]
+	k2async::wait(to.c_str());   // [k2-S45]
 	JniMethodInfo methodInfo;
 	if (JniHelper::getStaticMethodInfo(methodInfo, "org/tvp/kirikiri2/KR2Activity", "RenameFile", "(Ljava/lang/String;Ljava/lang/String;)Z")) {
 		jstring jstr = methodInfo.env->NewStringUTF(from.c_str());
@@ -874,6 +881,7 @@ bool TVP_stat(const tjs_char *name, tTVP_stat &s) {
 #undef st_mtime
 //int stat64(const char* __path, struct stat64* __buf) __INTRODUCED_IN(21); // force link it !
 bool TVP_stat(const char *name, tTVP_stat &s) {
+	k2async::wait(name);   // [k2-S45]
 	struct stat t;
 	// static_assert(sizeof(t.st_size) == 4, "");
 	static_assert(sizeof(t.st_size) == 8, "");
