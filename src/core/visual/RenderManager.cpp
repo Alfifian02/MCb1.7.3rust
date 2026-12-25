@@ -1,4 +1,5 @@
 #include "RenderManager.h"
+#include "k2perf.h"   // [k2perf]
 #include "renderer/CCTexture2D.h"
 typedef cocos2d::Texture2D::PixelFormat CCPixelFormat;
 #include "MsgIntf.h"
@@ -2793,18 +2794,22 @@ public:
 			// TODO multithreaded
 			sws_scale(img_convert_ctx, &sdata, &spitch, 0, sh, &ddata, &dpitch);
 #else
+			{ k2perf::Draw k2d_(k2perf::SKALA, "skala", sw, sh, dw, dh); // [k2perf]
 			cv::Size dsize(dw, dh);
 			cv::Mat src_img(sh, sw, CV_8UC4, (void*)sdata, spitch);
 			cv::Mat dst_img(dh, dw, CV_8UC4, (void*)ddata, dpitch);
 			cv::resize(src_img, dst_img, dsize, 0, 0, cvFlags[StretchType]);
+			}
 #endif
 			tTVPRect rc(0, 0, dw, dh);
+			k2perf::Draw k2g_(k2perf::GABUNG, method->GetName().c_str(), sw, sh, dw, dh); // [k2perf]
 			((tTVPRenderMethod_Software*)method)->DoRender(
 				tar, rctar,
 				tar, rctar,
 				tmp, rc,
 				nullptr, rc);
 		} else {
+			k2perf::Draw k2g_(k2perf::GABUNG, method->GetName().c_str(), sw, sh, dw, dh); // [k2perf]
 			((tTVPRenderMethod_Software*)method)->DoRender(
 				tar, rctar,
 				tar, rctar,
@@ -3236,6 +3241,7 @@ public:
 
 			cv::Mat dst_img;
 			cv::Size dst_size(rcclip.get_width(), rcclip.get_height());
+			{ k2perf::Draw k2d_(k2perf::WARP, "warp", src_img.cols, src_img.rows, dst_size.width, dst_size.height); // [k2perf]
 #ifdef USE_CV_AFFINE
 			if (isSrcRect && checkQuadSquared(dstpt)) {
 // #ifdef _DEBUG
@@ -3271,12 +3277,14 @@ public:
 				cv::Mat perspective_matrix = cv::getPerspectiveTransform(pts_src, pts_dst);
 				cv::warpPerspective(src_img, dst_img, perspective_matrix, dst_size, cvFlags[StretchType]);
 			}
+			}
 
 			iTVPTexture2D *tmp = new tTVPSoftwareTexture2D_static(dst_img.ptr(0), dst_img.step1(0), dst_size.width, dst_size.height, TVPTextureFormat::RGBA);
 			tTVPRect rc(0, 0, dst_size.width, dst_size.height);
 // 			if (rc.right > dst->GetWidth()) rc.right = dst->GetWidth();
 // 			if (rc.bottom > dst->GetHeight()) rc.bottom = dst->GetHeight();
 
+			k2perf::Draw k2g_(k2perf::GABUNG, method->GetName().c_str(), src_img.cols, src_img.rows, dst_size.width, dst_size.height); // [k2perf]
 			((tTVPRenderMethod_Software*)method)->DoRender(
 				target, rcclip,
 				target, rcclip,

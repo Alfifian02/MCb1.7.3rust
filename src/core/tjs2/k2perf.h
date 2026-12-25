@@ -8,7 +8,7 @@
 #include <string>
 
 namespace k2perf {
-enum Cat { GAMBAR, SIMPANGAMBAR, PILED, SKRIPFILE, SIMPANDATA, CARIFILE, TULISLOG, EXCDUMP, TULISBERKAS, NCAT };
+enum Cat { GAMBAR, SIMPANGAMBAR, PILED, SKRIPFILE, SIMPANDATA, CARIFILE, TULISLOG, EXCDUMP, TULISBERKAS, SKALA, GABUNG, WARP, NCAT };
 struct Slot { std::atomic<long long> us; std::atomic<int> n; };
 inline Slot *slots() { static Slot s[NCAT]; return s; }   // statis: mulai dari nol
 inline long long now() {
@@ -20,10 +20,22 @@ struct Scope {
 	explicit Scope(Cat cat) : c(cat), t0(now()) {}
 	~Scope() { slots()[c].us += now() - t0; slots()[c].n++; }
 };
+// [k2-S46] rincian operasi gambar lambat (hanya thread utama), mis. "[skala 800x1200>600x900 23ms]"
+inline std::string &notes() { static std::string s; return s; }
+struct Draw {
+	Cat c; const char *tag; int sw, sh, dw, dh; long long t0;
+	Draw(Cat cat, const char *tg, int a, int b, int d, int e) : c(cat), tag(tg), sw(a), sh(b), dw(d), dh(e), t0(now()) {}
+	~Draw() {
+		long long us = now() - t0; slots()[c].us += us; slots()[c].n++;
+		if(us >= 8000 && notes().size() < 600)
+			notes() += std::string(" [") + tag + " " + std::to_string(sw) + "x" + std::to_string(sh) + ">" +
+				std::to_string(dw) + "x" + std::to_string(dh) + " " + std::to_string(us / 1000) + "ms]";
+	}
+};
 // Panggil sekali per frame dari thread utama. Mengembalikan true + teks bila frame sebelumnya > ambang.
 inline bool frame(std::string &out, long long thresholdUs = 50000) {   // [k2-S44] diturunkan untuk menangkap drop kecil
 	static long long last = 0;
-	static const char *nama[NCAT] = { "gambar", "simpangambar", "piledCopy", "skripfile", "simpandata", "carifile", "tulislog", "excdump", "tulisberkas" };
+	static const char *nama[NCAT] = { "gambar", "simpangambar", "piledCopy", "skripfile", "simpandata", "carifile", "tulislog", "excdump", "tulisberkas", "skala", "gabung", "warp" };
 	long long t = now(), gap = last ? t - last : 0;
 	last = t;
 	bool slow = gap > thresholdUs;
@@ -32,6 +44,8 @@ inline bool frame(std::string &out, long long thresholdUs = 50000) {   // [k2-S4
 		long long us = slots()[i].us.exchange(0); int n = slots()[i].n.exchange(0);
 		if(slow && n) out += std::string(" ") + nama[i] + "=" + std::to_string(us / 1000) + "ms/" + std::to_string(n);
 	}
+	if(slow) out += notes();
+	notes().clear();
 	return slow;
 }
 } // namespace k2perf
