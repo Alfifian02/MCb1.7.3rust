@@ -8,7 +8,7 @@
 #include <string>
 
 namespace k2perf {
-enum Cat { GAMBAR, SIMPANGAMBAR, PILED, SKRIPFILE, SIMPANDATA, CARIFILE, TULISLOG, EXCDUMP, NCAT };
+enum Cat { GAMBAR, SIMPANGAMBAR, PILED, SKRIPFILE, SIMPANDATA, CARIFILE, TULISLOG, EXCDUMP, TULISBERKAS, NCAT };
 struct Slot { std::atomic<long long> us; std::atomic<int> n; };
 inline Slot *slots() { static Slot s[NCAT]; return s; }   // statis: mulai dari nol
 inline long long now() {
@@ -21,9 +21,9 @@ struct Scope {
 	~Scope() { slots()[c].us += now() - t0; slots()[c].n++; }
 };
 // Panggil sekali per frame dari thread utama. Mengembalikan true + teks bila frame sebelumnya > ambang.
-inline bool frame(std::string &out, long long thresholdUs = 300000) {
+inline bool frame(std::string &out, long long thresholdUs = 50000)   // [k2-S44] diturunkan untuk menangkap drop kecil {
 	static long long last = 0;
-	static const char *nama[NCAT] = { "gambar", "simpangambar", "piledCopy", "skripfile", "simpandata", "carifile", "tulislog", "excdump" };
+	static const char *nama[NCAT] = { "gambar", "simpangambar", "piledCopy", "skripfile", "simpandata", "carifile", "tulislog", "excdump", "tulisberkas" };
 	long long t = now(), gap = last ? t - last : 0;
 	last = t;
 	bool slow = gap > thresholdUs;

@@ -8,6 +8,7 @@
 //---------------------------------------------------------------------------
 // Universal Storage System
 //---------------------------------------------------------------------------
+#include "k2perf.h"   // [k2perf]
 #include "tjsCommHead.h"
 
 // #include <cderr.h>
@@ -799,7 +800,10 @@ bool TVPWriteDataToFile(const ttstr &filepath, const void *data, unsigned int le
 tTVPLocalFileStream::~tTVPLocalFileStream()
 {
     if(MemBuffer) {
-		if (!TVPWriteDataToFile(FileName, MemBuffer->GetInternalBuffer(), MemBuffer->GetSize())) {
+		bool k2ok;
+		{ k2perf::Scope k2p_(k2perf::TULISBERKAS); // [k2perf]
+		  k2ok = TVPWriteDataToFile(FileName, MemBuffer->GetInternalBuffer(), MemBuffer->GetSize()); }
+		if (!k2ok) {
 			delete MemBuffer;
 			ttstr filename(FileName);
 			FileName.~tTJSString();
