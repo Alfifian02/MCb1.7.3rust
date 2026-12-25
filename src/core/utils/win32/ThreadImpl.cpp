@@ -9,6 +9,7 @@
 // Thread base class
 //---------------------------------------------------------------------------
 #define NOMINMAX
+#include "K2Pool.h"   // [k2-S48]
 #include "tjsCommHead.h"
 
 //#include <process.h>
@@ -198,19 +199,7 @@ void TVPExecThreadTask(int numThreads, TVP_THREAD_TASK_FUNC func)
     func(0);
     return;
   }
-#if !defined(USING_THREADPOOL11)
-#pragma omp parallel for schedule(static)
-  for (int i = 0; i < numThreads; ++i)
-	  func(i);
-#else
-  static threadpool11::Pool pool;
-  std::vector<std::future<void>> futures;
-  for (int i = 0; i < numThreads; ++i) {
-	  futures.emplace_back(pool.postWork<void>(std::bind(func, i)));
-  }
-  for (auto& it : futures)
-	  it.get();
-#endif
+  k2pool::global().run(numThreads, func);   // [k2-S48] dulu "#pragma omp" yang tidak aktif
 #if 0
   ThreadInfo *threadInfo;
   threadInfo = TVPThreadList[TVPThreadTaskCount++];
