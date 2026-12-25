@@ -1,3 +1,4 @@
+#include "k2perf.h"
 #include "tjsCommHead.h"
 
 #include <algorithm>
@@ -764,6 +765,7 @@ void tTVPApplication::ShowException(const ttstr& e) {
 	TVPExitApplication(0);
 }
 void tTVPApplication::Run() {
+	{ std::string k2s; if(k2perf::frame(k2s)) TVPAddLog(ttstr(k2s.c_str())); } // [k2perf]
 	try {
 		if (TVPTerminated) {
 			TVPSystemUninit();

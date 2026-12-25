@@ -8,6 +8,7 @@
 //---------------------------------------------------------------------------
 // Utilities for Debugging
 //---------------------------------------------------------------------------
+#include "k2perf.h"
 #include "tjsCommHead.h"
 
 #include <deque>
@@ -334,6 +335,7 @@ void tTVPLogStreamHolder::Clear()
 //---------------------------------------------------------------------------
 void tTVPLogStreamHolder::Log(const ttstr & text)
 {
+	k2perf::Scope k2p_(k2perf::TULISLOG); // [k2perf]
 	if(!Stream) Open(TJS_N("ab"));
 
 	try

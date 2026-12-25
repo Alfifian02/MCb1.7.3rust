@@ -10,6 +10,7 @@
 //---------------------------------------------------------------------------
 
 
+#include "k2perf.h"
 #include "tjsCommHead.h"
 
 #include <algorithm>
@@ -450,6 +451,7 @@ TJS_END_NATIVE_METHOD_DECL(/* func.name */save)
 //----------------------------------------------------------------------
 TJS_BEGIN_NATIVE_METHOD_DECL(/* func. name */saveStruct)
 {
+	k2perf::Scope k2p_(k2perf::SIMPANDATA); // [k2perf]
 	// saves the array into a file, that can be interpret as an expression.
 
 	TJS_GET_NATIVE_INSTANCE(/* var. name */ni, /* var. type */tTJSArrayNI);

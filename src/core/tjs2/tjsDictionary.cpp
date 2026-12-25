@@ -9,6 +9,7 @@
 // Dictionary class implementation
 //---------------------------------------------------------------------------
 
+#include "k2perf.h"
 #include "tjsCommHead.h"
 
 #include "tjsDictionary.h"
@@ -119,6 +120,7 @@ TJS_END_NATIVE_STATIC_METHOD_DECL(/*func.name*/save)
 //----------------------------------------------------------------------
 TJS_BEGIN_NATIVE_METHOD_DECL(/*func.name*/saveStruct)
 {
+	k2perf::Scope k2p_(k2perf::SIMPANDATA); // [k2perf]
 	// Structured output for flie;
 	// the content can be interpret as an expression to re-construct the object.
 

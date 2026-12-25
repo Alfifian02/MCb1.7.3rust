@@ -11,6 +11,7 @@
 #ifndef _USE_MATH_DEFINES
 #define _USE_MATH_DEFINES
 #endif
+#include "k2perf.h"
 #include "tjsCommHead.h"
 
 #include <math.h>
@@ -2452,6 +2453,7 @@ void tTJSNI_BaseLayer::IndependProvinceImage(bool copy)
 //---------------------------------------------------------------------------
 void tTJSNI_BaseLayer::SaveLayerImage(const ttstr &name, const ttstr &type)
 {
+	k2perf::Scope k2p_(k2perf::SIMPANGAMBAR); // [k2perf]
 	if(!MainImage) TVPThrowExceptionMessage(TVPNotDrawableLayerType);
 	
 	iTJSDispatch2 *dic = TJSCreateDictionaryObject();
@@ -2521,6 +2523,7 @@ void tTJSNI_BaseLayer::AssignTexture(iTVPTexture2D *tex)
 //---------------------------------------------------------------------------
 iTJSDispatch2 * tTJSNI_BaseLayer::LoadImages(const ttstr &name, tjs_uint32 colorkey)
 {
+	k2perf::Scope k2p_(k2perf::GAMBAR); // [k2perf]
 	// loads image(s) from specified storage.
 	// colorkey must be a color that should be transparent, or:
 	// 0x 01 ff ff ff (clAdapt) : the color key will be automatically chosen from
@@ -4152,6 +4155,7 @@ void tTJSNI_BaseLayer::DrawGlyph(tjs_int x, tjs_int y, iTJSDispatch2* glyph, tjs
 void tTJSNI_BaseLayer::PiledCopy(tjs_int dx, tjs_int dy, tTJSNI_BaseLayer *src,
 	const tTVPRect &srcrect)
 {
+	k2perf::Scope k2p_(k2perf::PILED); // [k2perf]
 	// rectangle copy of piled layer image
 
 	// this can transfer the piled image of the source layer

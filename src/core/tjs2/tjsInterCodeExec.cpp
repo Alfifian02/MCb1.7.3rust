@@ -9,6 +9,7 @@
 // Intermediate Code Execution
 //---------------------------------------------------------------------------
 
+#include "k2perf.h"
 #include "tjsCommHead.h"
 
 #include "tjsInterCodeExec.h"
@@ -908,6 +909,7 @@ void tTJSInterCodeContext::ExecuteAsFunction(iTJSDispatch2 *objthis,
 void tTJSInterCodeContext::DisplayExceptionGeneratedCode(tjs_int codepos,
 	const tTJSVariant *ra)
 {
+	k2perf::Scope k2p_(k2perf::EXCDUMP); // [k2perf]
 	tTJS *tjs = Block->GetTJS();
 	ttstr info(
 		TJS_W("==== An exception occured at ") +

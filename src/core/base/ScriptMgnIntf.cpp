@@ -9,6 +9,7 @@
 // TJS2 Script Managing
 //---------------------------------------------------------------------------
 
+#include "k2perf.h"
 #include "tjsCommHead.h"
 
 #include "tjs.h"
@@ -740,6 +741,7 @@ void TVPExecuteStorage(const ttstr &name, tTJSVariant *result, bool isexpression
 void TVPExecuteStorage(const ttstr &name, iTJSDispatch2 *context, tTJSVariant *result, bool isexpression,
 	const tjs_char * modestr)
 {
+	k2perf::Scope k2p_(k2perf::SKRIPFILE); // [k2perf]
 	// execute storage which contains script
 	if(!TVPScriptEngine) TVPThrowInternalError;
 	

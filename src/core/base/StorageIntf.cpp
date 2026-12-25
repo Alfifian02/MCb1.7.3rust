@@ -8,6 +8,7 @@
 //---------------------------------------------------------------------------
 // Universal Storage System
 //---------------------------------------------------------------------------
+#include "k2perf.h"
 #include "tjsCommHead.h"
 
 #include <algorithm>
@@ -1311,6 +1312,7 @@ static void TVPLogStorageMiss(const tjs_char *where, const ttstr &name)
 //---------------------------------------------------------------------------
 bool TVPIsExistentStorage(const ttstr &name)
 {
+	k2perf::Scope k2p_(k2perf::CARIFILE); // [k2perf]
 	bool exists = !TVPGetPlacedPath(name).IsEmpty();
 	if(!exists) TVPLogStorageMiss(TJS_W("isExistentStorage"), name);
 	return exists;
