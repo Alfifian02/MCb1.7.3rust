@@ -41,6 +41,15 @@ int main(int argc,char**argv){
     ttstr r=run(E,cmp); printf("  %s\n",r.AsNarrowStdString().c_str()); if(r.IndexOf(TJS_W("beda=0"))<0) fail=1;
     tTJSVariant w=psbtjs::convertLazy(std::shared_ptr<psb::File>([&]{ std::shared_ptr<psb::File> x(new psb::File()); x->load((const uint8_t*)b.data(),b.size()); return x;}()));
     g->PropSet(TJS_MEMBERENSURE,TJS_W("W"),0,&w,g);
+    // flowchart: hanya satu baris + jumlah teks
+    { double t=now(); ttstr r3=run(E,"var sc=W.scenes[0]; var n=sc.lines!==void?sc.lines.count:0; var m=sc.texts!==void?sc.texts.count:0;"
+        " var ok=1; if(n){ var a=sc.lines[n>>1]; ok=(a===sc.lines[n>>1]); var c=[]; c.assign(sc.lines); var z=c[0]; var y=sc.lines[0]; if(typeof z!=typeof y) ok=0; }"
+        " return 'baris='+n+' teks='+m+' identitas='+ok;");
+      printf("  %s (%.4f dtk)\n",r3.AsNarrowStdString().c_str(),now()-t); if(r3.IndexOf(TJS_W("identitas=1"))<0) fail=1; }
+    { tTJSVariant w2=psbtjs::convertLazy(std::shared_ptr<psb::File>([&]{ std::shared_ptr<psb::File> x(new psb::File()); x->load((const uint8_t*)b.data(),b.size()); return x;}()));
+      g->PropSet(TJS_MEMBERENSURE,TJS_W("M"),0,&w2,g);
+      ttstr r4=run(E,"var bad=0,n=0; for(var i=0;i<M.scenes.count;i++){ var L=M.scenes[i].lines; if(L===void) continue; for(var j=0;j<L.count;j++){ var raw=&L[j]; if(raw instanceof 'Array'){ var c=raw.count; var f=c?raw[0]:void; var d=[]; d.assign(raw); if(d.count!=c || L[j].count!=c) bad++; n++; } } } return 'mentah='+n+' beda='+bad;");
+      printf("  %s\n",r4.AsNarrowStdString().c_str()); if(r4.IndexOf(TJS_W("beda=0"))<0) fail=1; g->DeleteMember(0,TJS_W("M"),0,g); }
     ttstr r2=run(E,"var s=W.scenes[0]; s.lines=5; var x=s.lines; invalidate W.scenes; return x==5?'tulis OK':'tulis SALAH';");
     printf("  %s\n",r2.AsNarrowStdString().c_str());
     E->ExecScript(ttstr("global.E=void; global.L=void; global.W=void;"));

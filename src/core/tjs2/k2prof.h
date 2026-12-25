@@ -41,6 +41,18 @@ inline TJS::ttstr profTake(bool slow) {
 			char buf[48]; snprintf(buf, sizeof(buf), "=%lldms/%d", s->us / 1000, s->n);
 			out += TJS::ttstr(s->method ? " | ." : " | fn ") + s->name + TJS::ttstr(buf);
 		}
+		// [k2-S42] jumlah panggilan terkait gulir (walau cepat) + total semua fungsi, untuk menyelidiki backlog
+		static const char *watch[] = { "onDragMove", "doWheelScroll", "updateTextBlock", "createTextBlock", "onSliderChanged" };
+		long long all = 0; long calls = 0;
+		for(auto &kv : p.map) {
+			all += kv.second.us; calls += kv.second.n;
+			for(const char *w : watch) if(kv.second.name.IndexOf(TJS::ttstr(w)) >= 0) {
+				char buf[24]; snprintf(buf, sizeof(buf), "x%d", kv.second.n);
+				out += TJS::ttstr(" | n ") + TJS::ttstr(w) + TJS::ttstr(buf);
+			}
+		}
+		char sum[64]; snprintf(sum, sizeof(sum), " | total=%lldms/%ld", all / 1000, calls);
+		out += TJS::ttstr(sum);
 	}
 	p.map.clear();
 	return out;
