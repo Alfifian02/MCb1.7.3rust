@@ -1,5 +1,5 @@
-#include "k2perf.h"
 #include "tjsCommHead.h"
+#include "k2prof.h"
 
 #include <algorithm>
 #include <string>
@@ -765,7 +765,7 @@ void tTVPApplication::ShowException(const ttstr& e) {
 	TVPExitApplication(0);
 }
 void tTVPApplication::Run() {
-	{ std::string k2s; if(k2perf::frame(k2s)) TVPAddLog(ttstr(k2s.c_str())); } // [k2perf]
+	{ std::string k2s; bool k2slow = k2perf::frame(k2s); ttstr k2p = k2perf::profTake(k2slow); if(k2slow) { TVPAddLog(ttstr(k2s.c_str())); if(!k2p.IsEmpty()) TVPAddLog(ttstr(TJS_W("[k2prof]")) + k2p); } } // [k2perf]
 	try {
 		if (TVPTerminated) {
 			TVPSystemUninit();

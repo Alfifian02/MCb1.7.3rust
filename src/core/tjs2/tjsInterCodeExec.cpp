@@ -9,8 +9,8 @@
 // Intermediate Code Execution
 //---------------------------------------------------------------------------
 
-#include "k2perf.h"
 #include "tjsCommHead.h"
+#include "k2prof.h"
 
 #include "tjsInterCodeExec.h"
 #include "tjsInterCodeGen.h"
@@ -743,6 +743,8 @@ void TJSVariantArrayStackCompactNow()
 void tTJSInterCodeContext::ExecuteAsFunction(iTJSDispatch2 *objthis,
 	tTJSVariant **args, tjs_int numargs, tTJSVariant *result, tjs_int start_ip)
 {
+	auto k2f = [this] { return GetShortDescription(); }; // [k2prof]
+	k2perf::Timed<decltype(k2f)> k2t(this, false, k2f);
 	tjs_int num_alloc = MaxVariableCount + VariableReserveCount + 1 + MaxFrameCount;
 	TJSVariantArrayStackAddRef();
 //	AddRef();
@@ -2410,6 +2412,9 @@ tjs_int tTJSInterCodeContext::CallFunctionDirect(tTJSVariant *ra,
 			tTJSVariantClosure clo =  TJS_GET_VM_REG(ra, code[2]).AsObjectClosure();
 			try
 			{
+				const tjs_char *k2n = name->GetString(); // [k2prof]
+				auto k2f = [k2n] { return ttstr(k2n); };
+				k2perf::Timed<decltype(k2f)> k2t(k2n, true, k2f);
 				hr = clo.FuncCall(0,
 					name->GetString(), name->GetHint(),
 					code[1]?TJS_GET_VM_REG_ADDR(ra, code[1]):NULL,
