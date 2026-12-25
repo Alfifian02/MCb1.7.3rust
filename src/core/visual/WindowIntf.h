@@ -411,6 +411,11 @@ public:
 		tTVPBaseInputEvent(win, Tag), X(x), Y(y), Flags(flags) {};
 	void Deliver() const
 	{ ((tTJSNI_BaseWindow*)GetSource())->OnMouseMove(X, Y, Flags); }
+	// [k2-S43] gerakan berurutan (jendela dan status tombol sama): hanya posisi terbaru yang berarti
+	bool Supersedes(const tTVPBaseInputEvent *prev) const override {
+		return prev->GetTag() == GetTag() && prev->GetSource() == GetSource() &&
+			static_cast<const tTVPOnMouseMoveInputEvent*>(prev)->Flags == Flags;
+	}
 };
 //---------------------------------------------------------------------------
 class tTVPOnReleaseCaptureInputEvent : public tTVPBaseInputEvent

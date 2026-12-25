@@ -789,6 +789,14 @@ void TVPPostInputEvent(tTVPBaseInputEvent *ev, tjs_uint32 flags)
 	}
 
 
+	// [k2-S43] antrean dikirim sekali per frame; saat frame lambat puluhan gerakan sentuh menumpuk dan tiap posisi
+	// antara ikut digambar (slider/seret backlog). Hanya ekor antrean yang diganti, jadi urutan terhadap tekan/lepas tetap.
+	if(!TVPInputEventQueue.empty() && ev->Supersedes(TVPInputEventQueue.back()))
+	{
+		delete TVPInputEventQueue.back();
+		TVPInputEventQueue.pop_back();
+	}
+
 	// push into the event queue
 	TVPInputEventQueue.push_back(ev);
 

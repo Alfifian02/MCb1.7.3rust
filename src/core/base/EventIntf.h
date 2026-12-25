@@ -157,6 +157,8 @@ public:
 	virtual void Deliver() const = 0;
 	void * GetSource() const { return Source; }
 	tjs_int GetTag() const { return Tag; }
+	// [k2-S43] true bila event ini membuat event tepat sebelumnya di antrean tidak perlu dikirim lagi
+	virtual bool Supersedes(const tTVPBaseInputEvent *prev) const { return false; }
 };
 //---------------------------------------------------------------------------
 extern tjs_int TVPInputEventTagMax;
