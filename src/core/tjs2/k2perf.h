@@ -21,7 +21,7 @@ struct Scope {
 	~Scope() { slots()[c].us += now() - t0; slots()[c].n++; }
 };
 // Panggil sekali per frame dari thread utama. Mengembalikan true + teks bila frame sebelumnya > ambang.
-inline bool frame(std::string &out, long long thresholdUs = 50000)   // [k2-S44] diturunkan untuk menangkap drop kecil {
+inline bool frame(std::string &out, long long thresholdUs = 50000) {   // [k2-S44] diturunkan untuk menangkap drop kecil
 	static long long last = 0;
 	static const char *nama[NCAT] = { "gambar", "simpangambar", "piledCopy", "skripfile", "simpandata", "carifile", "tulislog", "excdump", "tulisberkas" };
 	long long t = now(), gap = last ? t - last : 0;
