@@ -26,13 +26,6 @@ extern "C" {
 #include "ConfigManager/IndividualConfigManager.h"
 #include "xxhash/xxhash.h"
 #include "k2cache.h"
-
-// [k2-S47]
-static uint64_t k2HashPixels(const uint8_t *p, ptrdiff_t pitch, int w, int h) {
-	uint64_t v = 0;
-	for (int y = 0; y < h; y++) v = XXH64(p + y * pitch, (size_t)w * 4, v);
-	return v;
-}
 #include "tjsHashSearch.h"
 #include "EventIntf.h"
 #include "lz4/lz4.h"
@@ -2188,7 +2181,7 @@ public:
 		bool k2big = sw == dw && sh == dh && (tjs_int64)sw * sh >= 256 * 256;
 		if (k2big) {
 			k2perf::Scope k2s_(k2perf::TEMBOLOK); // [k2perf]
-			k2key.hash = k2HashPixels(sdata, spitch, sw, sh);
+			k2key.hash = k2cache::hashPixels(sdata, spitch, sw, sh);
 			if (k2cache::global().get(k2key, ddata, dpitch)) return;
 		}
 		cv::boxFilter(src_img, dst_img, -1, areasize);
@@ -2816,7 +2809,7 @@ public:
 			bool k2big = (tjs_int64)sw * sh >= 256 * 256, k2hit = false;
 			if (k2big) {
 				k2perf::Scope k2s_(k2perf::TEMBOLOK); // [k2perf]
-				k2key.hash = k2HashPixels(sdata, spitch, sw, sh);
+				k2key.hash = k2cache::hashPixels(sdata, spitch, sw, sh);
 				k2hit = k2cache::global().get(k2key, ddata, dpitch);
 			}
 			if (!k2hit) {
