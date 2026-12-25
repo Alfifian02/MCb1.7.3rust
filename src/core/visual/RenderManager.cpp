@@ -2797,6 +2797,8 @@ public:
 			// TODO multithreaded
 			sws_scale(img_convert_ctx, &sdata, &spitch, 0, sh, &ddata, &dpitch);
 #else
+			// [k2-S49] OpenCV hanya memakai 2 thread di HP 8 inti; samakan dengan engine (sekali saja)
+			static const bool k2cv = (cv::setNumThreads(TVPGetThreadNum()), true); (void)k2cv;
 			{ char k2tag[24]; snprintf(k2tag, sizeof(k2tag), "skala-m%d-t%d", (int)StretchType, cv::getNumThreads());
 			k2perf::Draw k2d_(k2perf::SKALA, k2tag, sw, sh, dw, dh); // [k2perf]
 			cv::Size dsize(dw, dh);
