@@ -9,8 +9,8 @@
 // API yang diimplementasikan (hanya yang terlihat dipakai game):
 //   new PSBFile([storage])  : bila storage diberikan, dimuat; gagal -> exception
 //   load(storage)           : true/false (tidak melempar)
-//   root                    : pohon lengkap sebagai Dictionary/Array/String/int/real/Octet (lihat motion/PsbToTjs.h); di-cache
-// Membungkus "mdf\0" (zlib) bila ada. BELUM ADA: PSBValue / akses malas / penulisan.
+//   root                    : pohon (scenes[i].lines/texts dikonversi saat dibaca, S41) sebagai Dictionary/Array/String/int/real/Octet (lihat motion/PsbToTjs.h); di-cache
+// Membungkus "mdf\0" (zlib) bila ada. BELUM ADA: PSBValue / penulisan.
 // ASUMSI yang perlu bukti dari log perangkat: struktur `root.scenes[i].label/jumplabels/...` persis seperti yang diharapkan
 // storagedata.tjs (pohon PSB dikonversi apa adanya, tanpa penamaan ulang).
 #include "ncbind/ncbind.hpp"
@@ -30,7 +30,7 @@
 namespace {
 
 struct PSBFileNative {
-	psb::File file;
+	std::shared_ptr<psb::File> file;   // [k2-S41] dipakai juga oleh anggota malas
 	bool loaded;
 	bool haveRoot;
 	tTJSVariant rootVar;
@@ -56,7 +56,8 @@ struct PSBFileNative {
 			if (uncompress(&raw[0], &rawLen, &buf[8], (uLong)(buf.size() - 8)) != Z_OK) { err = "gagal membuka mdf (zlib)"; return false; }
 			raw.resize(rawLen); buf.swap(raw);
 		}
-		if (!file.load(buf.empty() ? nullptr : &buf[0], buf.size())) { err = std::string("bukan PSB yang valid: ") + file.error(); return false; }
+		file.reset(new psb::File());   // jangan memuat ulang di atas File lama: anggota malas masih bisa merujuknya
+		if (!file->load(buf.empty() ? nullptr : &buf[0], buf.size())) { err = std::string("bukan PSB yang valid: ") + file->error(); return false; }
 		loaded = true; return true;
 	}
 };
@@ -90,7 +91,7 @@ static tjs_error TJS_INTF_METHOD pf_load(tTJSVariant *r, tjs_int n, tTJSVariant 
 static tjs_error TJS_INTF_METHOD pf_getRoot(tTJSVariant *r, tjs_int n, tTJSVariant **p, PSBFileNative *s) {
 	if (r) {
 		if (s && s->loaded) {
-			if (!s->haveRoot) { s->rootVar = psbtjs::convert(s->file, s->file.root); s->haveRoot = true; }
+			if (!s->haveRoot) { s->rootVar = psbtjs::convertLazy(s->file); s->haveRoot = true; }
 			*r = s->rootVar;
 		} else r->Clear();
 	}
@@ -129,7 +130,7 @@ class tPSBMedia : public iTVPStorageMedia {
 		size_t slash = n.find('/'); if (slash == std::string::npos) return false;
 		f = get(n.substr(0, slash)); if (!f) return false;
 		std::string key = n.substr(slash + 1);
-		for (auto &e : f->file.root.o) if (e.second.t == psb::Value::Res && asciiLower(e.first) == key) return f->file.resource(e.second.r, p, len);
+		for (auto &e : f->file->root.o) if (e.second.t == psb::Value::Res && asciiLower(e.first) == key) return f->file->resource(e.second.r, p, len);
 		return false;
 	}
 public:

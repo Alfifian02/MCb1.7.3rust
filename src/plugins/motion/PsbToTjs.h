@@ -12,6 +12,8 @@
 #include "MotionCore.h"
 #include <string>
 #include <unordered_map>
+#include <memory>
+#include "tjsObject.h"
 
 namespace psbtjs {
 
@@ -81,6 +83,95 @@ inline tTJSVariant convert(const psb::File &f, const psb::Value &v, StrPool &poo
 }
 
 inline tTJSVariant convert(const psb::File &f, const psb::Value &v) { StrPool pool; return convert(f, v, pool, 0); }
+
+// [k2-S41] Konversi malas untuk skenario .scn: scenes[i].lines dan scenes[i].texts (hampir seluruh isi berkas)
+// baru dikonversi saat pertama kali dibaca skrip. StorageData dan flowchart hanya memerlukan sebagian kecil.
+// Anggota itu disimpan sebagai objek properti; saat dibaca ia mengonversi, lalu menimpa dirinya dengan Array asli.
+// psb::File ditahan lewat shared_ptr karena bisa dibaca setelah PSBFile di-invalidate.
+class LazyMember : public tTJSDispatch {
+	std::shared_ptr<const psb::File> file;
+	std::shared_ptr<StrPool> pool;
+	const psb::Value *src;
+	ttstr key;
+	int depth;
+	tTJSVariant value;
+
+	// timpa anggota di objthis hanya bila masih berisi objek ini (atau dipaksa oleh penulisan skrip)
+	void store(iTJSDispatch2 *objthis, const tTJSVariant &v, bool force) {
+		if (!objthis || objthis == this) return;
+		if (!force) {
+			tTJSVariant cur;
+			if (TJS_FAILED(objthis->PropGet(TJS_IGNOREPROP, key.c_str(), NULL, &cur, objthis))) return;
+			if (cur.Type() != tvtObject || cur.AsObjectNoAddRef() != this) return;
+		}
+		tTJSVariant tmp(v);
+		objthis->PropSet(TJS_MEMBERENSURE | TJS_IGNOREPROP, key.c_str(), NULL, &tmp, objthis);
+	}
+public:
+	LazyMember(const std::shared_ptr<const psb::File> &f, const std::shared_ptr<StrPool> &p, const psb::Value *v, const ttstr &k, int d)
+		: file(f), pool(p), src(v), key(k), depth(d) {}
+
+	tjs_error TJS_INTF_METHOD PropGet(tjs_uint32 flag, const tjs_char *membername, tjs_uint32 *hint, tTJSVariant *result, iTJSDispatch2 *objthis) override {
+		if (membername) return TJS_E_MEMBERNOTFOUND;
+		AddRef();   // menimpa anggota bisa melepas referensi terakhir ke objek ini
+		if (src) { value = convert(*file, *src, *pool, depth); src = nullptr; file.reset(); pool.reset(); }
+		if (result) *result = value;
+		store(objthis, value, false);
+		Release();
+		return TJS_S_OK;
+	}
+	tjs_error TJS_INTF_METHOD PropSet(tjs_uint32 flag, const tjs_char *membername, tjs_uint32 *hint, const tTJSVariant *param, iTJSDispatch2 *objthis) override {
+		if (membername || !param) return TJS_E_MEMBERNOTFOUND;
+		AddRef();
+		value = *param; src = nullptr; file.reset(); pool.reset();
+		store(objthis, value, true);
+		Release();
+		return TJS_S_OK;
+	}
+};
+
+inline void putMember(iTJSDispatch2 *d, const ttstr &key, tTJSVariant &v) {
+	if (key.IsEmpty()) d->PropSet(TJS_MEMBERENSURE | TJS_IGNOREPROP, TJS_W(""), NULL, &v, d);
+	else d->PropSetByVS(TJS_MEMBERENSURE | TJS_IGNOREPROP, key.AsVariantStringNoAddRef(), &v, d);
+}
+
+// where: 0 = akar, 1 = array "scenes", 2 = satu adegan
+inline tTJSVariant convertScn(const std::shared_ptr<const psb::File> &f, const std::shared_ptr<StrPool> &pool, const psb::Value &v, int where, int depth) {
+	if (where == 1 && v.t == psb::Value::Arr) {
+		iTJSDispatch2 *a = TJSCreateArrayObject();
+		for (size_t i = 0; i < v.a.size(); i++) {
+			tTJSVariant e = convertScn(f, pool, v.a[i], 2, depth + 1);
+			a->PropSetByNum(TJS_MEMBERENSURE, (tjs_int)i, &e, a);
+		}
+		tTJSVariant r(a, a); a->Release(); return r;
+	}
+	if ((where == 0 || where == 2) && v.t == psb::Value::Obj) {
+		iTJSDispatch2 *d = TJSCreateDictionaryObject();
+		for (size_t i = 0; i < v.o.size(); i++) {
+			const std::string &name = v.o[i].first;
+			const psb::Value &child = v.o[i].second;
+			const ttstr &key = pooled(*pool, name);
+			tTJSVariant e;
+			if (where == 2 && child.t == psb::Value::Arr && (name == "lines" || name == "texts")) {
+				iTJSDispatch2 *p = new LazyMember(f, pool, &child, key, depth + 1);
+				e = tTJSVariant(p);   // ObjThis kosong: getter menerima Dictionary pemiliknya sebagai objthis
+				p->Release();
+			} else if (where == 0 && name == "scenes") {
+				e = convertScn(f, pool, child, 1, depth + 1);
+			} else {
+				e = convert(*f, child, *pool, depth + 1);
+			}
+			putMember(d, key, e);
+		}
+		tTJSVariant r(d, d); d->Release(); return r;
+	}
+	return convert(*f, v, *pool, depth);
+}
+
+inline tTJSVariant convertLazy(const std::shared_ptr<const psb::File> &f) {
+	std::shared_ptr<StrPool> pool(new StrPool());
+	return convertScn(f, pool, f->root, 0, 0);
+}
 
 } // namespace psbtjs
 #endif
