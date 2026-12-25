@@ -19,7 +19,6 @@
 #include "UtilStreams.h"
 #include "tjsArray.h"
 #include "motion/PsbToTjs.h"
-#include "motion/ScnCache.h"
 #include <zlib.h>
 #include <string>
 #include <vector>
@@ -30,11 +29,7 @@
 
 namespace {
 
-// sengaja tidak pernah dihapus: tTJSVariant tidak boleh dilepas setelah mesin TJS dimatikan
-static psbtjs::ScnCache &scnCache() { static psbtjs::ScnCache *c = new psbtjs::ScnCache(); return *c; }
-
 struct PSBFileNative {
-	ttstr cacheKey; size_t srcBytes = 0;
 	psb::File file;
 	bool loaded;
 	bool haveRoot;
@@ -43,11 +38,7 @@ struct PSBFileNative {
 
 	// false bila berkas tidak ada / bukan PSB; err berisi alasan
 	bool loadStorage(const ttstr &path, std::string &err) {
-		loaded = false; haveRoot = false; rootVar.Clear(); cacheKey.Clear();
-		if (psbtjs::ScnCache::cacheable(path)) {   // [k2-S38]
-			cacheKey = TVPGetPlacedPath(path);
-			if (!cacheKey.IsEmpty() && scnCache().get(cacheKey, rootVar, srcBytes)) { loaded = true; haveRoot = true; return true; }
-		}
+		loaded = false; haveRoot = false; rootVar.Clear();
 		std::vector<uint8_t> buf;
 		try {
 			tTJSBinaryStream *st = TVPCreateStream(path, TJS_BS_READ);
@@ -66,7 +57,6 @@ struct PSBFileNative {
 			raw.resize(rawLen); buf.swap(raw);
 		}
 		if (!file.load(buf.empty() ? nullptr : &buf[0], buf.size())) { err = std::string("bukan PSB yang valid: ") + file.error(); return false; }
-		srcBytes = buf.size();
 		loaded = true; return true;
 	}
 };
@@ -100,8 +90,7 @@ static tjs_error TJS_INTF_METHOD pf_load(tTJSVariant *r, tjs_int n, tTJSVariant 
 static tjs_error TJS_INTF_METHOD pf_getRoot(tTJSVariant *r, tjs_int n, tTJSVariant **p, PSBFileNative *s) {
 	if (r) {
 		if (s && s->loaded) {
-			if (!s->haveRoot) { s->rootVar = psbtjs::convert(s->file, s->file.root); s->haveRoot = true;
-				if (!s->cacheKey.IsEmpty()) scnCache().put(s->cacheKey, s->rootVar, s->srcBytes); }
+			if (!s->haveRoot) { s->rootVar = psbtjs::convert(s->file, s->file.root); s->haveRoot = true; }
 			*r = s->rootVar;
 		} else r->Clear();
 	}
