@@ -11,6 +11,7 @@
 #include "tjsDictionary.h"
 #include "MotionCore.h"
 #include <string>
+#include <unordered_map>
 
 namespace psbtjs {
 
@@ -34,14 +35,24 @@ inline ttstr fromUtf8(const std::string &s) {
 // depth > kMaxDepth -> void (mencegah rekursi tak terbatas pada berkas rusak)
 enum { kMaxDepth = 100 };
 
-inline tTJSVariant convert(const psb::File &f, const psb::Value &v, int depth = 0) {
+// [k2-S40] skenario besar berisi ratusan ribu string tetapi hanya ribuan yang unik: satu ttstr dipakai bersama
+// (ttstr ber-refcount, nilai string TJS tidak bisa diubah di tempat), termasuk sebagai nama anggota Dictionary.
+typedef std::unordered_map<std::string, ttstr> StrPool;
+
+inline const ttstr &pooled(StrPool &pool, const std::string &s) {
+	StrPool::iterator i = pool.find(s);
+	if (i == pool.end()) i = pool.emplace(s, fromUtf8(s)).first;
+	return i->second;
+}
+
+inline tTJSVariant convert(const psb::File &f, const psb::Value &v, StrPool &pool, int depth) {
 	switch (v.t) {
 	case psb::Value::Bool: return tTJSVariant((tjs_int)(v.b ? 1 : 0));
 	case psb::Value::Int:
 		if (v.i >= -2147483647LL - 1 && v.i <= 2147483647LL) return tTJSVariant((tjs_int)v.i);
 		return tTJSVariant((tjs_int64)v.i);
 	case psb::Value::Real: return tTJSVariant((double)v.d);
-	case psb::Value::Str:  return tTJSVariant(fromUtf8(v.s));
+	case psb::Value::Str:  return tTJSVariant(pooled(pool, v.s));
 	case psb::Value::Res: {
 		const uint8_t *p = nullptr; size_t len = 0;
 		if (!f.resource(v.r, p, len)) return tTJSVariant();
@@ -51,18 +62,25 @@ inline tTJSVariant convert(const psb::File &f, const psb::Value &v, int depth = 
 	case psb::Value::Arr: {
 		if (depth > kMaxDepth) return tTJSVariant();
 		iTJSDispatch2 *a = TJSCreateArrayObject();
-		for (size_t i = 0; i < v.a.size(); i++) { tTJSVariant e = convert(f, v.a[i], depth + 1); a->PropSetByNum(TJS_MEMBERENSURE, (tjs_int)i, &e, a); }
+		for (size_t i = 0; i < v.a.size(); i++) { tTJSVariant e = convert(f, v.a[i], pool, depth + 1); a->PropSetByNum(TJS_MEMBERENSURE, (tjs_int)i, &e, a); }
 		tTJSVariant r(a, a); a->Release(); return r;
 	}
 	case psb::Value::Obj: {
 		if (depth > kMaxDepth) return tTJSVariant();
 		iTJSDispatch2 *d = TJSCreateDictionaryObject();
-		for (size_t i = 0; i < v.o.size(); i++) { tTJSVariant e = convert(f, v.o[i].second, depth + 1); d->PropSet(TJS_MEMBERENSURE, fromUtf8(v.o[i].first).c_str(), NULL, &e, d); }
+		for (size_t i = 0; i < v.o.size(); i++) {
+			tTJSVariant e = convert(f, v.o[i].second, pool, depth + 1);
+			const ttstr &key = pooled(pool, v.o[i].first);
+			if (key.IsEmpty()) d->PropSet(TJS_MEMBERENSURE, TJS_W(""), NULL, &e, d);
+			else d->PropSetByVS(TJS_MEMBERENSURE, key.AsVariantStringNoAddRef(), &e, d);
+		}
 		tTJSVariant r(d, d); d->Release(); return r;
 	}
 	default: return tTJSVariant();   // Null
 	}
 }
+
+inline tTJSVariant convert(const psb::File &f, const psb::Value &v) { StrPool pool; return convert(f, v, pool, 0); }
 
 } // namespace psbtjs
 #endif
