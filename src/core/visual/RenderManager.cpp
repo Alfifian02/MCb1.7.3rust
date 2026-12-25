@@ -25,6 +25,14 @@ extern "C" {
 #include "Platform.h"
 #include "ConfigManager/IndividualConfigManager.h"
 #include "xxhash/xxhash.h"
+#include "k2cache.h"
+
+// [k2-S47]
+static uint64_t k2HashPixels(const uint8_t *p, ptrdiff_t pitch, int w, int h) {
+	uint64_t v = 0;
+	for (int y = 0; y < h; y++) v = XXH64(p + y * pitch, (size_t)w * 4, v);
+	return v;
+}
 #include "tjsHashSearch.h"
 #include "EventIntf.h"
 #include "lz4/lz4.h"
@@ -2175,7 +2183,16 @@ public:
 		cv::Mat src_img(sh, sw, CV_8UC4, (void*)sdata, spitch);
 		cv::Mat dst_img(dh, dw, CV_8UC4, (void*)ddata, dpitch);
 		cv::Size areasize(area.get_width() + 1, area.get_height() + 1);
+		// [k2-S47] blur latar yang sama diulang tiap baris. Hash diambil SEBELUM filter (tar boleh sama dengan src).
+		k2cache::Key k2key{ 0, sw, sh, dw, dh, (int)(0x80000000u | (areasize.width << 16) | (areasize.height & 0xffff)) };
+		bool k2big = sw == dw && sh == dh && (tjs_int64)sw * sh >= 256 * 256;
+		if (k2big) {
+			k2perf::Scope k2s_(k2perf::TEMBOLOK); // [k2perf]
+			k2key.hash = k2HashPixels(sdata, spitch, sw, sh);
+			if (k2cache::global().get(k2key, ddata, dpitch)) return;
+		}
 		cv::boxFilter(src_img, dst_img, -1, areasize);
+		if (k2big) k2cache::global().put(k2key, ddata, dpitch);
 // 		if (area_size < 256)
 // 			Func16::DoBoxBlurLoop(rctar, area, _tar->GetWidth(), _tar->GetHeight(), (tjs_uint32*)line, pitchBytes);
 // 		else if (area_size < (1L << 24))
@@ -2794,11 +2811,22 @@ public:
 			// TODO multithreaded
 			sws_scale(img_convert_ctx, &sdata, &spitch, 0, sh, &ddata, &dpitch);
 #else
-			{ k2perf::Draw k2d_(k2perf::SKALA, "skala", sw, sh, dw, dh); // [k2perf]
-			cv::Size dsize(dw, dh);
-			cv::Mat src_img(sh, sw, CV_8UC4, (void*)sdata, spitch);
-			cv::Mat dst_img(dh, dw, CV_8UC4, (void*)ddata, dpitch);
-			cv::resize(src_img, dst_img, dsize, 0, 0, cvFlags[StretchType]);
+			// [k2-S47] sprite yang sama diperkecil ulang tiap baris: pakai hasil tersimpan
+			k2cache::Key k2key{ 0, sw, sh, dw, dh, (int)StretchType };
+			bool k2big = (tjs_int64)sw * sh >= 256 * 256, k2hit = false;
+			if (k2big) {
+				k2perf::Scope k2s_(k2perf::TEMBOLOK); // [k2perf]
+				k2key.hash = k2HashPixels(sdata, spitch, sw, sh);
+				k2hit = k2cache::global().get(k2key, ddata, dpitch);
+			}
+			if (!k2hit) {
+				{ k2perf::Draw k2d_(k2perf::SKALA, "skala", sw, sh, dw, dh); // [k2perf]
+				  cv::Size dsize(dw, dh);
+				  cv::Mat src_img(sh, sw, CV_8UC4, (void*)sdata, spitch);
+				  cv::Mat dst_img(dh, dw, CV_8UC4, (void*)ddata, dpitch);
+				  cv::resize(src_img, dst_img, dsize, 0, 0, cvFlags[StretchType]);
+				}
+				if (k2big) k2cache::global().put(k2key, ddata, dpitch);
 			}
 #endif
 			tTVPRect rc(0, 0, dw, dh);
