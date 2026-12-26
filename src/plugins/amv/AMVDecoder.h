@@ -96,7 +96,7 @@ inline void idct(float *b, float *out, int stride) {
 }
 inline uint8_t clamp(float v) { return v <= 0 ? 0 : v >= 255 ? 255 : (uint8_t)(v + 0.5f); }
 
-struct Frame { int x, y, w, h; std::vector<uint8_t> bgra; };
+struct Frame { int x, y, w, h; std::vector<uint8_t> rgba; };   // [k2-S58] urutan byte layer engine: R,G,B,A
 class Decoder {
 	std::vector<int16_t> coef;   // blok x 64
 	std::vector<uint8_t> alpha, flat;   // flat: blok hanya berisi DC
@@ -147,13 +147,13 @@ public:
 			}
 			if (bs.over > 16) return false;   // data habis sebelum waktunya
 		}
-		f.bgra.resize(px * 4);
+		f.rgba.resize(px * 4);
 		const int tasks = std::max(1, std::min(threads * 3, mh));
 		run(tasks, [&](int t) {
 			float tmp[64], cb[64], cr[64], luma[256], aplane[256];
 			for (int my = mh * t / tasks; my < mh * (t + 1) / tasks; my++) for (int mx = 0; mx < mw; mx++) {
 				const size_t first = ((size_t)my * mw + mx) * per;
-				uint8_t *corner = &f.bgra[((size_t)my * 16 * f.w + mx * 16) * 4];
+				uint8_t *corner = &f.rgba[((size_t)my * 16 * f.w + mx * 16) * 4];
 				const uint8_t *za = inStream ? nullptr : &alpha[(size_t)my * 16 * f.w + mx * 16];
 				// [k2-S55] MCU polos (latar kosong/hitam, sebagian besar layar): satu warna, tanpa IDCT
 				bool plain = true;
@@ -165,11 +165,11 @@ public:
 				if (plain) {
 					const float Y = coef[(first + 2) * 64] * scaled[0][0] + 128;
 					const float u = coef[first * 64] * scaled[1][0], v = coef[(first + 1) * 64] * scaled[1][0];
-					const uint32_t bgr = clamp(Y + 1.772f * u) | (clamp(Y - 0.344136f * u - 0.714136f * v) << 8) | ((uint32_t)clamp(Y + 1.402f * v) << 16);
+					const uint32_t rgb = clamp(Y + 1.402f * v) | (clamp(Y - 0.344136f * u - 0.714136f * v) << 8) | ((uint32_t)clamp(Y + 1.772f * u) << 16);   // [k2-S58]
 					const uint32_t a = inStream ? clamp(coef[(first + 6) * 64] * scaled[2][0] + 128) : 0;
 					for (int y = 0; y < 16; y++) {
 						uint32_t row[16];
-						for (int x = 0; x < 16; x++) row[x] = bgr | ((inStream ? a : (uint32_t)za[(size_t)y * f.w + x]) << 24);
+						for (int x = 0; x < 16; x++) row[x] = rgb | ((inStream ? a : (uint32_t)za[(size_t)y * f.w + x]) << 24);
 						memcpy(corner + (size_t)y * f.w * 4, row, sizeof(row));
 					}
 					continue;
@@ -204,7 +204,7 @@ public:
 					if (inStream) for (int x = 0; x < 16; x++) a[x] = (int32_t)std::min(std::max(aplane[y * 16 + x] + 128.5f, 0.0f), 255.0f);
 					else for (int x = 0; x < 16; x++) a[x] = za[(size_t)y * f.w + x];
 					uint32_t row[16];
-					for (int x = 0; x < 16; x++) row[x] = (uint32_t)b[x] | ((uint32_t)g[x] << 8) | ((uint32_t)r[x] << 16) | ((uint32_t)a[x] << 24);
+					for (int x = 0; x < 16; x++) row[x] = (uint32_t)r[x] | ((uint32_t)g[x] << 8) | ((uint32_t)b[x] << 16) | ((uint32_t)a[x] << 24);
 					memcpy(corner + (size_t)y * f.w * 4, row, sizeof(row));
 				}
 			}

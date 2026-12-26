@@ -109,7 +109,7 @@ static tjs_error TJS_INTF_METHOD am_showNextImage(tTJSVariant *r, tjs_int n, tTJ
 	uint8_t *dst = reinterpret_cast<uint8_t *>((intptr_t)getProp(layer, TJS_W("mainImageBufferForWrite")).AsInteger());
 	const tjs_int pitch = (tjs_int)getProp(layer, TJS_W("mainImageBufferPitch")).AsInteger();
 	if (!dst) return TJS_S_OK;
-	for (int y = 0; y < h; y++) memcpy(dst + (ptrdiff_t)y * pitch, &f.bgra[(size_t)y * f.w * 4], (size_t)w * 4);
+	for (int y = 0; y < h; y++) memcpy(dst + (ptrdiff_t)y * pitch, &f.rgba[(size_t)y * f.w * 4], (size_t)w * 4);
 	layer->FuncCall(0, TJS_W("update"), NULL, NULL, 0, NULL, layer);
 	if (s->logged < 3 || shown >= s->logged * 20) {   // beberapa frame awal, lalu sekali-sekali
 		s->logged++;

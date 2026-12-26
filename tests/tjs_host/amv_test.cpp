@@ -1,4 +1,4 @@
-// g++ -std=c++14 -O2 -Isrc/plugins tests/tjs_host/amv_test.cpp -lz -o amv_test && ./amv_test berkas.amv [nomor keluaran.bgra]
+// g++ -std=c++14 -O2 -Isrc/plugins tests/tjs_host/amv_test.cpp -lz -o amv_test && ./amv_test berkas.amv [nomor keluaran.rgba]
 #include "amv/AMVDecoder.h"
 #include <chrono>
 #include <cstdio>
@@ -21,7 +21,7 @@ int main(int argc, char **argv) {
 		if (!d.decode(&b[o + 8], sz, f, 8, run)) bad++;
 		const double e = std::chrono::duration<double>(std::chrono::steady_clock::now() - t).count() * 1000;
 		tot += e; if (e > worst) worst = e;
-		if (argc > 3 && k == atoi(argv[2])) { FILE *w = fopen(argv[3], "wb"); fwrite(f.bgra.data(), 1, f.bgra.size(), w); fclose(w); }
+		if (argc > 3 && k == atoi(argv[2])) { FILE *w = fopen(argv[3], "wb"); fwrite(f.rgba.data(), 1, f.rgba.size(), w); fclose(w); }
 		o += 8 + sz; k++;
 	}
 	if (!k) return 3;

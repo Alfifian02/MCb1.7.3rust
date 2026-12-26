@@ -21,7 +21,7 @@ int main(int, char **argv) {
 		const int used = p.show(w, count, round == 1, read); shows++; hits += p.hit;
 		assert(used >= 0 && std::abs(used - w) <= 2);
 		ref.decode(&b[ix[used].first], ix[used].second, want, 1, serial);
-		assert(want.bgra == p.frame().bgra && want.w == p.frame().w && want.x == p.frame().x);
+		assert(want.rgba == p.frame().rgba && want.w == p.frame().w && want.x == p.frame().x);
 	}
 	p.reset(); assert(p.show(0, count, false, read) == 0 && !p.hit);
 	printf("LULUS: %d dari %d frame sudah siap dari latar\n", hits, shows);

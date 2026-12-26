@@ -46,7 +46,7 @@ struct FireNative {
 		for (int i = 0; i < 256; i++) {
 			const int a = std::min(255, i * 3), x = std::min(255, i * 2), y = std::max(0, std::min(255, i * 2 - 200)), z = std::max(0, i * 2 - 256);
 			const int r = kind == 2 ? x : kind == 0 ? z : x, g = kind == 2 ? y : kind == 0 ? y : x, b = kind == 2 ? z : x;
-			lut[i] = ((uint32_t)a << 24) | (r << 16) | (g << 8) | b;
+			lut[i] = ((uint32_t)a << 24) | (b << 16) | (g << 8) | r;   // [k2-S58] layer engine: R,G,B,A
 		}
 	}
 	void readTable() {
