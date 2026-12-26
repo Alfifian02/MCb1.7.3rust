@@ -680,6 +680,14 @@ static uint8x8x4_t do_AddAlphaBlend_ao(uint8x8x4_t s, uint8x8x4_t d, tjs_int opa
 }
 #endif
 
+// [k2-S59] Varian _HDA wajib menjaga alpha tujuan. do_SrcAlphaBranch mengembalikan s utuh (alpha 255) untuk blok
+// sumber yang opak, sehingga alpha tujuan tertimpa (siluet overcolor jadi kotak penuh).
+static uint8x8x4_t do_AlphaBlend_HDA_branch(uint8x8x4_t s, uint8x8x4_t d) {
+	uint64_t a = vget_lane_u64(vreinterpret_u64_u8(s.val[3]), 0);
+	if (!a) return d;
+	if (!~a) { s.val[3] = d.val[3]; return s; }
+	return do_AlphaBlend(s, d);
+}
 static uint8x8x4_t do_AlphaBlend_branch(uint8x8x4_t s, uint8x8x4_t d) {
 	return do_SrcAlphaBranch(s, d, do_AlphaBlend);
 }
@@ -691,6 +699,9 @@ static uint8x8x4_t do_AlphaBlend_d_branch(uint8x8x4_t s, uint8x8x4_t d) {
 }
 static void TVPAlphaBlend_NEON(tjs_uint32 *dest, const tjs_uint32 *src, tjs_int len) {
 	do_blend(TVPAlphaBlend_HDA_c, do_AlphaBlend_branch, dest, src, len);
+}
+static void TVPAlphaBlend_HDA_NEON(tjs_uint32 *dest, const tjs_uint32 *src, tjs_int len) {
+	do_blend(TVPAlphaBlend_HDA_c, do_AlphaBlend_HDA_branch, dest, src, len);
 }
 static void TVPAlphaBlend_o_NEON(tjs_uint32 *dest, const tjs_uint32 *src, tjs_int len, tjs_int opa) {
 	do_blend(TVPAlphaBlend_HDA_o_c, do_AlphaBlend_o, dest, src, len, opa);
@@ -728,6 +739,9 @@ static void TVPConvertAlphaToAdditiveAlpha_NEON(tjs_uint32 *dest, tjs_int len) {
 static void TVPStretchAlphaBlend_NEON(tjs_uint32 *dest, tjs_int len, const tjs_uint32 *src, tjs_int srcstart, tjs_int srcstep) {
 	do_stretch_blend(TVPStretchAlphaBlend_HDA_c, do_AlphaBlend_branch, dest, len, src, srcstart, srcstep);
 }
+static void TVPStretchAlphaBlend_HDA_NEON(tjs_uint32 *dest, tjs_int len, const tjs_uint32 *src, tjs_int srcstart, tjs_int srcstep) {
+	do_stretch_blend(TVPStretchAlphaBlend_HDA_c, do_AlphaBlend_HDA_branch, dest, len, src, srcstart, srcstep);
+}
 static void TVPStretchAlphaBlend_o_NEON(tjs_uint32 *dest, tjs_int len, const tjs_uint32 *src, tjs_int srcstart, tjs_int srcstep, tjs_int opa) {
 	do_stretch_blend(TVPStretchAlphaBlend_HDA_o_c, do_AlphaBlend_o, dest, len, src, srcstart, srcstep, opa);
 }
@@ -757,6 +771,9 @@ static void TVPStretchAdditiveAlphaBlend_ao_NEON(tjs_uint32 *dest, tjs_int len, 
 }
 static void TVPLinTransAlphaBlend_NEON(tjs_uint32 *dest, tjs_int len, const tjs_uint32 *src, tjs_int sx, tjs_int sy, tjs_int stepx, tjs_int stepy, tjs_int srcpitch) {
 	do_lintrans_blend(TVPLinTransAlphaBlend_HDA_c, do_AlphaBlend_branch, dest, len, src, sx, sy, stepx, stepy, srcpitch);
+}
+static void TVPLinTransAlphaBlend_HDA_NEON(tjs_uint32 *dest, tjs_int len, const tjs_uint32 *src, tjs_int sx, tjs_int sy, tjs_int stepx, tjs_int stepy, tjs_int srcpitch) {
+	do_lintrans_blend(TVPLinTransAlphaBlend_HDA_c, do_AlphaBlend_HDA_branch, dest, len, src, sx, sy, stepx, stepy, srcpitch);
 }
 static void TVPLinTransAlphaBlend_o_NEON(tjs_uint32 *dest, tjs_int len, const tjs_uint32 *src, tjs_int sx, tjs_int sy, tjs_int stepx, tjs_int stepy, tjs_int srcpitch, tjs_int opa) {
 	do_lintrans_blend(TVPLinTransAlphaBlend_HDA_o_c, do_AlphaBlend_o, dest, len, src, sx, sy, stepx, stepy, srcpitch, opa);
@@ -3207,7 +3224,7 @@ FUNC_API void TVPGL_ASM_Init()
 #if 1
 
 		REGISTER_TVPGL_CUSTOM_FUNC_RGB(TVPAlphaBlend, TVPAlphaBlend, testdata1, 256 * 256);
-        REGISTER_TVPGL_ONLY(TVPAlphaBlend_HDA, TVPAlphaBlend_NEON);
+        REGISTER_TVPGL_ONLY(TVPAlphaBlend_HDA, TVPAlphaBlend_HDA_NEON);
 		REGISTER_TVPGL_CUSTOM_FUNC_RGB(TVPAlphaBlend_o, TVPAlphaBlend_o, testdata1, 256 * 256, 100);
 		REGISTER_TVPGL_ONLY(TVPAlphaBlend_HDA_o, TVPAlphaBlend_o_NEON);
 		REGISTER_TVPGL_CUSTOM_FUNC(TVPAlphaBlend_d, TVPAlphaBlend_d, testdata1, 256 * 256);
@@ -3228,7 +3245,7 @@ FUNC_API void TVPGL_ASM_Init()
 
 		REGISTER_TVPGL_CUSTOM_FUNC(TVPAlphaColorMat, TVPAlphaColorMat, 0x98765432, 256 * 256);
 		REGISTER_TVPGL_CUSTOM_FUNC(TVPStretchAlphaBlend_HDA, TVPStretchAlphaBlend, 16 * 256, testdata1, 0, 1 << 16);
-        REGISTER_TVPGL_ONLY(TVPStretchAlphaBlend_HDA, TVPStretchAlphaBlend_NEON);
+        REGISTER_TVPGL_ONLY(TVPStretchAlphaBlend_HDA, TVPStretchAlphaBlend_HDA_NEON);
 		REGISTER_TVPGL_CUSTOM_FUNC(TVPStretchAlphaBlend_o, TVPStretchAlphaBlend_o, 16 * 256, testdata1, 0, 1 << 16, 100);
         REGISTER_TVPGL_ONLY(TVPStretchAlphaBlend_HDA_o, TVPStretchAlphaBlend_o_NEON);
 		REGISTER_TVPGL_STRECH_FUNC_2(TVPStretchAlphaBlend_d, TVPStretchAlphaBlend_d);
@@ -3246,7 +3263,7 @@ FUNC_API void TVPGL_ASM_Init()
 		SHOW_AND_CLEAR_LOG;
 
 		REGISTER_TVPGL_LINTRANS_FUNC_2(TVPLinTransAlphaBlend_HDA, TVPLinTransAlphaBlend);
-        REGISTER_TVPGL_ONLY(TVPLinTransAlphaBlend_HDA, TVPLinTransAlphaBlend_NEON);
+        REGISTER_TVPGL_ONLY(TVPLinTransAlphaBlend_HDA, TVPLinTransAlphaBlend_HDA_NEON);
         REGISTER_TVPGL_LINTRANS_FUNC(TVPLinTransAlphaBlend_HDA_o, TVPLinTransAlphaBlend_o, 100);
         REGISTER_TVPGL_ONLY(TVPLinTransAlphaBlend_HDA_o, TVPLinTransAlphaBlend_o_NEON);
 		REGISTER_TVPGL_LINTRANS_FUNC_2(TVPLinTransAlphaBlend_d, TVPLinTransAlphaBlend_d); // performance issue !
