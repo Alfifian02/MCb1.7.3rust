@@ -55,7 +55,6 @@
 #include "Extension.h"
 #include "Platform.h"
 #include "ConfigManager/LocaleConfigManager.h"
-#include "K2DataPack.h"
 
 //---------------------------------------------------------------------------
 // Script system initialization script
@@ -1393,12 +1392,6 @@ TJS_BEGIN_NATIVE_METHOD_DECL(/*func. name*/evalStorage)
 	return TJS_S_OK;
 }
 TJS_END_NATIVE_STATIC_METHOD_DECL(/*func. name*/evalStorage)
-//----------------------------------------------------------------------
-TJS_BEGIN_NATIVE_METHOD_DECL(/*func. name*/saveDataPack)   // [k2-S60]
-{
-	return k2datapack::save(result, numparams, param, TVPGetScriptEngine()->GetGlobalNoAddRef());
-}
-TJS_END_NATIVE_STATIC_METHOD_DECL(/*func. name*/saveDataPack)
 //----------------------------------------------------------------------
 TJS_BEGIN_NATIVE_METHOD_DECL(/*func. name*/compileStorage) // bytecode
 {
