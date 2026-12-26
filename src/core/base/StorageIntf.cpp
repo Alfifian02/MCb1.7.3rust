@@ -1523,7 +1523,11 @@ TJS_BEGIN_NATIVE_METHOD_DECL(/*func. name*/isExistentStorage)
 	ttstr path = *param[0];
 
 	if(result)
-		*result = (tjs_int)TVPIsExistentStorage(path);
+		{
+			// [k2-S51] plugin bawaan engine tanpa berkas: game mengecek keberadaan dll sebelum memuat gfx_amovie.tjs
+			ttstr k2name = TVPExtractStorageName(path); k2name.ToLowerCase();
+			*result = (tjs_int)(k2name == TJS_W("alphamovie.dll") || k2name == TJS_W("gfxeffect.dll") || TVPIsExistentStorage(path));
+		}
 
 	return TJS_S_OK;
 }

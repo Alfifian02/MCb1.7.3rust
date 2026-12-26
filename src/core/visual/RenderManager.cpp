@@ -3214,11 +3214,32 @@ public:
 				cv::Point2f(srcpt[5].x + 1, srcpt[5].y + 1),
 				cv::Point2f(srcpt[2].x, srcpt[2].y + 1),
 			};
+			// [k2-S52] hanya kotak yang ditempati gambar, bukan seluruh area klip: dulu tiap ikon kecil di layar
+			// System di-warp dan digabung sebesar 1920x1080. Metode campuran: diberi tepi 2 piksel SUMBER (pinggiran
+			// interpolasi melebar saat diperbesar). Metode salin: tepat kotak gambar, di luar itu tidak disentuh.
+			tTVPRect rcwork = rcclip;
+			{
+				const tTVPPointD &p0 = dstpt[0], &p1 = dstpt[1], &p2 = dstpt[2], &p3 = dstpt[5];
+				const double sw0 = std::fabs(srcpt[1].x - srcpt[0].x), sh0 = std::fabs(srcpt[2].y - srcpt[0].y);
+				// hanya jajar genjang (transformasi affine); bentuk lain tetap memakai seluruh area klip
+				if (sw0 >= 1 && sh0 >= 1 && std::fabs(p1.x + p2.x - p0.x - p3.x) < 0.01 && std::fabs(p1.y + p2.y - p0.y - p3.y) < 0.01) {
+					const double m = method->IsBlendTarget() ? 2 : 0;
+					const double ex = m * (std::fabs(p1.x - p0.x) / sw0 + std::fabs(p2.x - p0.x) / sh0);
+					const double ey = m * (std::fabs(p1.y - p0.y) / sw0 + std::fabs(p2.y - p0.y) / sh0);
+					const double x0 = std::min(std::min(p0.x, p1.x), std::min(p2.x, p3.x)) - ex;
+					const double x1 = std::max(std::max(p0.x, p1.x), std::max(p2.x, p3.x)) + ex;
+					const double y0 = std::min(std::min(p0.y, p1.y), std::min(p2.y, p3.y)) - ey;
+					const double y1 = std::max(std::max(p0.y, p1.y), std::max(p2.y, p3.y)) + ey;
+					const tTVPRect box((tjs_int)std::ceil(x0 - (m ? 1 : 0)), (tjs_int)std::ceil(y0 - (m ? 1 : 0)),
+						(tjs_int)std::floor(x1 + (m ? 1 : 0)) + 1, (tjs_int)std::floor(y1 + (m ? 1 : 0)) + 1);
+					if (!TVPIntersectRect(&rcwork, rcclip, box)) return;
+				}
+			}
 			cv::Point2f pts_dst[] = {
-				cv::Point2f(dstpt[0].x - rcclip.left, dstpt[0].y - rcclip.top),
-				cv::Point2f(dstpt[1].x - rcclip.left, dstpt[1].y - rcclip.top),
-				cv::Point2f(dstpt[5].x - rcclip.left, dstpt[5].y - rcclip.top),
-				cv::Point2f(dstpt[2].x - rcclip.left, dstpt[2].y - rcclip.top),
+				cv::Point2f(dstpt[0].x - rcwork.left, dstpt[0].y - rcwork.top),
+				cv::Point2f(dstpt[1].x - rcwork.left, dstpt[1].y - rcwork.top),
+				cv::Point2f(dstpt[5].x - rcwork.left, dstpt[5].y - rcwork.top),
+				cv::Point2f(dstpt[2].x - rcwork.left, dstpt[2].y - rcwork.top),
 			};
 
 			cv::Mat src_img;
@@ -3249,7 +3270,7 @@ public:
 			}
 
 			cv::Mat dst_img;
-			cv::Size dst_size(rcclip.get_width(), rcclip.get_height());
+			cv::Size dst_size(rcwork.get_width(), rcwork.get_height());
 			{ k2perf::Draw k2d_(k2perf::WARP, "warp", src_img.cols, src_img.rows, dst_size.width, dst_size.height); // [k2perf]
 #ifdef USE_CV_AFFINE
 			if (isSrcRect && checkQuadSquared(dstpt)) {
@@ -3295,8 +3316,8 @@ public:
 
 			k2perf::Draw k2g_(k2perf::GABUNG, method->GetName().c_str(), src_img.cols, src_img.rows, dst_size.width, dst_size.height); // [k2perf]
 			((tTVPRenderMethod_Software*)method)->DoRender(
-				target, rcclip,
-				target, rcclip,
+				target, rcwork,
+				target, rcwork,
 				tmp, rc,
 				nullptr, rc);
 			tmp->Release();
