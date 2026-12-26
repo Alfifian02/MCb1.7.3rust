@@ -1405,7 +1405,8 @@ void TVPAfterSystemInit()
 	}
 
         // draw thread num
-        tjs_int drawThreadNum = 0;
+        // [k2-S57] pilihan Draw Thread sudah dibaca di atas; dulu selalu ditimpa 0 (Auto) di sini.
+        tjs_int drawThreadNum = _val == "software" ? TVPDrawThreadNum : 0;
         if (TVPGetCommandLine(TJS_W("-drawthread"), &opt)) {
           ttstr str(opt);
           if (str == TJS_W("auto"))
@@ -1414,6 +1415,7 @@ void TVPAfterSystemInit()
             drawThreadNum = (tjs_int)opt;
         }
         TVPDrawThreadNum = drawThreadNum;
+        TVPAddImportantLog(ttstr(TJS_W("[k2-S57] draw thread: ")) + ttstr(drawThreadNum) + TJS_W(" (0 = auto)"));
 #if 0
 	if(prectick)
 	{
