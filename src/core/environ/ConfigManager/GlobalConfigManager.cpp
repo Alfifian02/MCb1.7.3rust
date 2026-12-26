@@ -6,27 +6,6 @@
 #include "LocaleConfigManager.h"
 
 bool TVPWriteDataToFile(const ttstr &filepath, const void *data, unsigned int len);
-class XMLMemPrinter : public tinyxml2::XMLPrinter {
-	tTVPMemoryStream _stream;
-	char _buffer[4096];
-public:
-	virtual void Print(const char* format, ...) {
-		va_list param;
-		va_start(param, format);
-		int n = vsnprintf(_buffer, 4096, format, param);
-		va_end(param);
-		_stream.Write(_buffer, n);
-	}
-	void SaveFile(const std::string &path) {
-		if (!TVPWriteDataToFile(path, _stream.GetInternalBuffer(), _stream.GetSize())) {
-			TVPShowSimpleMessageBox(
-				LocaleConfigManager::GetInstance()->GetText("cannot_create_preference"),
-				LocaleConfigManager::GetInstance()->GetText("readonly_storage"));
-		}
-	}
-};
-
-
 GlobalConfigManager::GlobalConfigManager() {
 	Initialize();
 }
@@ -107,9 +86,16 @@ void iSysConfigManager::SaveToFile() {
 		}
 	}
 	doc.LinkEndChild(rootElement);
-	XMLMemPrinter stream;
-	doc.Print(&stream);
-	stream.SaveFile(GetFilePath());
+	// [k2-S56] jangan menimpa XMLPrinter::Print untuk menampung keluaran: tinyxml2 baru menulis tag lewat
+	// Write()/Putc(), sehingga yang tersimpan 0 byte dan semua pengaturan kembali ke bawaan.
+	tinyxml2::XMLPrinter printer;
+	doc.Print(&printer);
+	if (!TVPWriteDataToFile(filepath, printer.CStr(), printer.CStrSize() - 1)) {
+		TVPShowSimpleMessageBox(
+			LocaleConfigManager::GetInstance()->GetText("cannot_create_preference"),
+			LocaleConfigManager::GetInstance()->GetText("readonly_storage"));
+		return;   // biarkan ConfigUpdated supaya dicoba lagi
+	}
 	ConfigUpdated = false;
 }
 
