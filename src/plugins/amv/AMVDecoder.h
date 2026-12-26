@@ -153,6 +153,27 @@ public:
 			float tmp[64], cb[64], cr[64], luma[256], aplane[256];
 			for (int my = mh * t / tasks; my < mh * (t + 1) / tasks; my++) for (int mx = 0; mx < mw; mx++) {
 				const size_t first = ((size_t)my * mw + mx) * per;
+				uint8_t *corner = &f.bgra[((size_t)my * 16 * f.w + mx * 16) * 4];
+				const uint8_t *za = inStream ? nullptr : &alpha[(size_t)my * 16 * f.w + mx * 16];
+				// [k2-S55] MCU polos (latar kosong/hitam, sebagian besar layar): satu warna, tanpa IDCT
+				bool plain = true;
+				for (size_t i = 0; i < per && plain; i++) {
+					const int16_t *c = &coef[(first + i) * 64];
+					// blok terang/alpha juga harus sama nilainya satu sama lain
+					plain = flat[first + i] && (i < 3 || (i >= 6 ? i == 6 || c[0] == coef[(first + 6) * 64] : c[0] == coef[(first + 2) * 64]));
+				}
+				if (plain) {
+					const float Y = coef[(first + 2) * 64] * scaled[0][0] + 128;
+					const float u = coef[first * 64] * scaled[1][0], v = coef[(first + 1) * 64] * scaled[1][0];
+					const uint32_t bgr = clamp(Y + 1.772f * u) | (clamp(Y - 0.344136f * u - 0.714136f * v) << 8) | ((uint32_t)clamp(Y + 1.402f * v) << 16);
+					const uint32_t a = inStream ? clamp(coef[(first + 6) * 64] * scaled[2][0] + 128) : 0;
+					for (int y = 0; y < 16; y++) {
+						uint32_t row[16];
+						for (int x = 0; x < 16; x++) row[x] = bgr | ((inStream ? a : (uint32_t)za[(size_t)y * f.w + x]) << 24);
+						memcpy(corner + (size_t)y * f.w * 4, row, sizeof(row));
+					}
+					continue;
+				}
 				for (int i = 0; i < (int)per; i++) {
 					const int16_t *c = &coef[(first + i) * 64];
 					const float *q = scaled[i < 2 ? 1 : i < 6 ? 0 : 2];
@@ -166,14 +187,25 @@ public:
 						idct(tmp, o, stride);
 					}
 				}
+				float rc[16], gc[16], bc[16];
 				for (int y = 0; y < 16; y++) {
-					const size_t at = (size_t)(my * 16 + y) * f.w + mx * 16;
-					uint8_t *out = &f.bgra[at * 4];
-					for (int x = 0; x < 16; x++, out += 4) {
-						const float Y = luma[y * 16 + x] + 128, u = cb[(y / 2) * 8 + x / 2], v = cr[(y / 2) * 8 + x / 2];
-						out[0] = clamp(Y + 1.772f * u); out[1] = clamp(Y - 0.344136f * u - 0.714136f * v);
-						out[2] = clamp(Y + 1.402f * v); out[3] = inStream ? clamp(aplane[y * 16 + x] + 128) : alpha[at + x];
+					if (!(y & 1)) for (int x = 0; x < 16; x++) {   // warna 4:2:0: hitung sekali per dua baris
+						const float u = cb[(y / 2) * 8 + x / 2], v = cr[(y / 2) * 8 + x / 2];
+						rc[x] = 1.402f * v + 128.5f; gc[x] = -0.344136f * u - 0.714136f * v + 128.5f; bc[x] = 1.772f * u + 128.5f;
 					}
+					// bentuk tanpa percabangan supaya kompiler memakai SIMD (NEON di HP)
+					int32_t r[16], g[16], b[16], a[16];
+					for (int x = 0; x < 16; x++) {
+						const float Y = luma[y * 16 + x];
+						r[x] = (int32_t)std::min(std::max(Y + rc[x], 0.0f), 255.0f);
+						g[x] = (int32_t)std::min(std::max(Y + gc[x], 0.0f), 255.0f);
+						b[x] = (int32_t)std::min(std::max(Y + bc[x], 0.0f), 255.0f);
+					}
+					if (inStream) for (int x = 0; x < 16; x++) a[x] = (int32_t)std::min(std::max(aplane[y * 16 + x] + 128.5f, 0.0f), 255.0f);
+					else for (int x = 0; x < 16; x++) a[x] = za[(size_t)y * f.w + x];
+					uint32_t row[16];
+					for (int x = 0; x < 16; x++) row[x] = (uint32_t)b[x] | ((uint32_t)g[x] << 8) | ((uint32_t)r[x] << 16) | ((uint32_t)a[x] << 24);
+					memcpy(corner + (size_t)y * f.w * 4, row, sizeof(row));
 				}
 			}
 		});

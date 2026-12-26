@@ -6,8 +6,7 @@
 #include "StorageIntf.h"
 #include "BinaryStream.h"
 #include "DebugIntf.h"
-#include "ThreadIntf.h"
-#include "amv/AMVDecoder.h"
+#include "amv/AMVPlayer.h"
 #include <chrono>
 #include <functional>
 #include <memory>
@@ -21,15 +20,14 @@ namespace {
 struct AlphaMovieNative {
 	std::unique_ptr<tTJSBinaryStream> stream;   // frame dibaca saat dipakai: ada berkas >140 MB
 	std::vector<std::pair<tjs_uint64, uint32_t> > index;
-	amv::Decoder decoder;
-	amv::Frame image;
-	std::vector<uint8_t> packet;
+	amv::Player player;   // [k2-S55] mengurai frame berikutnya di latar
+	amv::Decoder &decoder = player.decoder;
 	ttstr name;
 	tjs_int cur = 0;
 	bool loop = false, playing = false;
 	int logged = 0;
 
-	void close() { stream.reset(); index.clear(); cur = 0; }
+	void close() { player.reset(); stream.reset(); index.clear(); cur = 0; }
 	void open(const ttstr &storage) {
 		close(); name = storage; logged = 0;
 		ttstr placed = TVPGetPlacedPath(storage);
@@ -52,12 +50,10 @@ struct AlphaMovieNative {
 		}
 		TVPAddLog(ttstr(TJS_W("[amv] buka ")) + storage + TJS_W(" frame=") + ttstr((tjs_int)index.size()) + TJS_W(" tipe=") + ttstr((tjs_int)decoder.header.type));
 	}
-	bool decode(size_t n) {
-		packet.resize(index[n].second);
+	bool read(int n, std::vector<uint8_t> &out) {
+		out.resize(index[n].second);
 		stream->Seek((tjs_int64)index[n].first, TJS_BS_SEEK_SET);
-		if (stream->Read(packet.data(), (tjs_uint)packet.size()) != packet.size()) return false;
-		return decoder.decode(packet.data(), packet.size(), image, TVPGetThreadNum(),
-			[](int c, const std::function<void(int)> &f) { TVPExecThreadTask(c, f); });
+		return stream->Read(out.data(), (tjs_uint)out.size()) == out.size();
 	}
 };
 
@@ -98,11 +94,12 @@ static tjs_error TJS_INTF_METHOD am_showNextImage(tTJSVariant *r, tjs_int n, tTJ
 	if (p[0]->Type() != tvtObject || !p[0]->AsObjectNoAddRef()) return TJS_E_INVALIDPARAM;
 	iTJSDispatch2 *layer = p[0]->AsObjectNoAddRef();
 	auto t0 = std::chrono::steady_clock::now();
-	if (!s->decode((size_t)s->cur)) {
+	const int shown = s->player.show((int)s->cur, (int)count, s->loop, [s](int i, std::vector<uint8_t> &out) { return s->read(i, out); });
+	if (shown < 0) {
 		TVPAddLog(ttstr(TJS_W("[amv] frame rusak di ")) + s->name);
 		return TJS_S_OK;
 	}
-	const amv::Frame &f = s->image;
+	const amv::Frame &f = s->player.frame();
 	const int w = std::min(f.w, s->decoder.header.width - f.x), h = std::min(f.h, s->decoder.header.height - f.y);
 	if (w <= 0 || h <= 0) return TJS_S_OK;
 	call(layer, TJS_W("setImageSize"), w, h);
@@ -114,13 +111,13 @@ static tjs_error TJS_INTF_METHOD am_showNextImage(tTJSVariant *r, tjs_int n, tTJ
 	if (!dst) return TJS_S_OK;
 	for (int y = 0; y < h; y++) memcpy(dst + (ptrdiff_t)y * pitch, &f.bgra[(size_t)y * f.w * 4], (size_t)w * 4);
 	layer->FuncCall(0, TJS_W("update"), NULL, NULL, 0, NULL, layer);
-	if (s->logged < 3) {
+	if (s->logged < 3 || shown >= s->logged * 20) {   // beberapa frame awal, lalu sekali-sekali
 		s->logged++;
 		int ms = (int)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
-		TVPAddLog(ttstr(TJS_W("[amv] frame ")) + ttstr(s->cur) + TJS_W(" ") + ttstr(w) + TJS_W("x") + ttstr(h) + TJS_W(" ") + ttstr(ms) + TJS_W("ms"));
+		TVPAddLog(ttstr(TJS_W("[amv] frame ")) + ttstr(shown) + (s->player.hit ? TJS_W(" siap ") : TJS_W(" urai ")) + ttstr(w) + TJS_W("x") + ttstr(h) + TJS_W(" ") + ttstr(ms) + TJS_W("ms"));
 	}
-	if (r) *r = s->cur;
-	s->cur++;
+	if (r) *r = (tjs_int)shown;
+	s->cur = shown + 1;
 	return TJS_S_OK;
 }
 
