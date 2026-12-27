@@ -29,6 +29,9 @@ struct Value {
 };
 
 class File {
+public:
+	size_t bytes() const { return buf_.size(); }   // [k2-S66]
+private:
 	std::vector<uint8_t> buf_;
 	uint32_t hdrLen_ = 0, offNames_ = 0, offStrings_ = 0, offStrData_ = 0, offChOff_ = 0, offChLen_ = 0, offChData_ = 0, offEntries_ = 0;
 	uint32_t exOff_ = 0, exLen_ = 0, exData_ = 0;

@@ -33,6 +33,8 @@
 #include "LayerIntf.h"
 #include "LayerBitmapIntf.h"
 #include "RenderManager.h"
+#include "k2perf.h"   // [k2-S66]
+#include <set>
 #include <map>
 #include <string>
 #include <chrono>
@@ -187,7 +189,10 @@ static bool uploadFrame(tTJSNI_BaseLayer *lay, const uint8_t *px, int w, int h) 
 }
 
 // ---------------------------------------------------------------- kelas native
+struct MotionPlayerStub;
+static std::set<MotionPlayerStub *> g_players;   // [k2-S66] hanya untuk menghitung memori
 struct MotionPlayerStub {
+	~MotionPlayerStub() { g_players.erase(this); }
 	std::map<std::string, tTJSVariant> props; // nilai terakhir yang di-set game (properti yang belum nyata)
 	motion::Playback pb;
 	std::string chara;
@@ -199,8 +204,18 @@ struct MotionPlayerStub {
 	unsigned draws = 0;   // diagnosis: jumlah draw sejak play()
 	std::vector<uint8_t> frame; bool frameValid = false;   // [k2-S27] frame penuh untuk diunggah
 	Key frameKey;
-	MotionPlayerStub() : matSet(false), cacheValid(false) { mat[0] = 1; mat[1] = 0; mat[2] = 0; mat[3] = 0; mat[4] = 1; mat[5] = 0; }
+	MotionPlayerStub() : matSet(false), cacheValid(false) { g_players.insert(this); mat[0] = 1; mat[1] = 0; mat[2] = 0; mat[3] = 0; mat[4] = 1; mat[5] = 0; }
 };
+// [k2-S66] SEMENTARA: memori yang ditahan motion, dicatat bersama "[k2mem] rinci"
+std::string K2MotionMemInfo() {
+	size_t berkas = 0, ikon = 0, buf = 0;
+	for (auto &it : g_scenes) { berkas += it.second->file.bytes(); ikon += it.second->decodedBytes; }
+	for (MotionPlayerStub *p : g_players) buf += p->cache.capacity() + p->frame.capacity();
+	char t[160];
+	snprintf(t, sizeof t, "[k2mem] motion(MB) scene=%zu berkas=%.1f ikon=%.1f pemain=%zu buffer=%.1f",
+		g_scenes.size(), berkas / 1048576.0, ikon / 1048576.0, g_players.size(), buf / 1048576.0);
+	return t;
+}
 struct MotionEmotePlayerStub { // Motion.EmotePlayer: anggota sama dengan Player (semua logging)
 	std::map<std::string, tTJSVariant> props;
 };
@@ -518,6 +533,7 @@ static bool sameKey(const MotionPlayerStub::Key &a, const MotionPlayerStub::Key 
 static tjs_error TJS_INTF_METHOD pr_draw(tTJSVariant *r, tjs_int n, tTJSVariant **p, MotionPlayerStub *s) {
 	if (!s || n < 1) return TJS_E_BADPARAMCOUNT;
 	if (!s->pb.active || !s->pb.scene) return TJS_S_OK;   // belum ada motion: tidak menggambar apa pun
+	k2perf::Scope k2m_(k2perf::MOTION);   // [k2-S66]
 	int c;
 	bool doLog = shouldLog("Motion.Player.draw", c);
 	LayerBuf lb;

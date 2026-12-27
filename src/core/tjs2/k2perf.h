@@ -8,7 +8,7 @@
 #include <string>
 
 namespace k2perf {
-enum Cat { GAMBAR, SIMPANGAMBAR, PILED, SKRIPFILE, SIMPANDATA, CARIFILE, TULISLOG, EXCDUMP, TULISBERKAS, SKALA, GABUNG, WARP, UNGGAH, MESIN, AMVFRAME, NCAT };
+enum Cat { GAMBAR, SIMPANGAMBAR, PILED, SKRIPFILE, SIMPANDATA, CARIFILE, TULISLOG, EXCDUMP, TULISBERKAS, SKALA, GABUNG, WARP, UNGGAH, MESIN, AMVFRAME, MOTION, NCAT };
 struct Slot { std::atomic<long long> us; std::atomic<int> n; };
 inline Slot *slots() { static Slot s[NCAT]; return s; }   // statis: mulai dari nol
 inline long long now() {
@@ -20,6 +20,8 @@ struct Scope {
 	explicit Scope(Cat cat) : c(cat), t0(now()) {}
 	~Scope() { slots()[c].us += now() - t0; slots()[c].n++; }
 };
+// [k2-S66] jumlah piksel tujuan yang digabung sejak frame sebelumnya
+inline std::atomic<long long> &gabungPx() { static std::atomic<long long> v; return v; }
 // [k2-S46] rincian operasi gambar lambat (hanya thread utama), mis. "[skala 800x1200>600x900 23ms]"
 inline std::string &notes() { static std::string s; return s; }
 struct Draw {
@@ -27,6 +29,7 @@ struct Draw {
 	Draw(Cat cat, const char *tg, int a, int b, int d, int e) : c(cat), tag(tg), sw(a), sh(b), dw(d), dh(e), t0(now()) {}
 	~Draw() {
 		long long us = now() - t0; slots()[c].us += us; slots()[c].n++;
+		if(c == GABUNG) gabungPx() += (long long)dw * dh;
 		if(us >= 8000 && notes().size() < 600)
 			notes() += std::string(" [") + tag + " " + std::to_string(sw) + "x" + std::to_string(sh) + ">" +
 				std::to_string(dw) + "x" + std::to_string(dh) + " " + std::to_string(us / 1000) + "ms]";
@@ -54,7 +57,7 @@ inline void amvWindow(const long long *us, const int *n, long long gap, const ch
 // Panggil sekali per frame dari thread utama. Mengembalikan true + teks bila frame sebelumnya > ambang.
 inline bool frame(std::string &out, long long thresholdUs = 50000) {   // [k2-S44] diturunkan untuk menangkap drop kecil
 	static long long last = 0;
-	static const char *nama[NCAT] = { "gambar", "simpangambar", "piledCopy", "skripfile", "simpandata", "carifile", "tulislog", "excdump", "tulisberkas", "skala", "gabung", "warp", "unggah", "mesin", "amv" };
+	static const char *nama[NCAT] = { "gambar", "simpangambar", "piledCopy", "skripfile", "simpandata", "carifile", "tulislog", "excdump", "tulisberkas", "skala", "gabung", "warp", "unggah", "mesin", "amv", "motion" };
 	long long t = now(), gap = last ? t - last : 0;
 	last = t;
 	bool slow = gap > thresholdUs;
@@ -65,6 +68,8 @@ inline bool frame(std::string &out, long long thresholdUs = 50000) {   // [k2-S4
 		wus[i] = us; wn[i] = n;
 		if(slow && n) out += std::string(" ") + nama[i] + "=" + std::to_string(us / 1000) + "ms/" + std::to_string(n);
 	}
+	const long long px = gabungPx().exchange(0);
+	if(slow) out += " gabungPx=" + std::to_string(px / 1000) + "k";
 	amvWindow(wus, wn, gap, nama);
 	if(slow) out += notes();
 	notes().clear();

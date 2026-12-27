@@ -1,6 +1,8 @@
 #include "MainScene.h"
 #include "k2perf.h"   // [k2-S62]
 #include "../K2Mem.h"   // [k2-S65]
+#include <string>
+std::string K2MotionMemInfo();   // [k2-S66] motionplayer_stub.cpp
 #include "cocos2d.h"
 #include "cocos-ext.h"
 #include "tjsCommHead.h"
@@ -1849,7 +1851,7 @@ void TVPMainScene::update(float delta) {
 				TVPAddLog(ttstr(line));
 				_memLogDt = 0;
 				static int _memCount = 0;   // [k2-S65] rincian tiap 60 detik (pertama pada catatan pertama)
-				if (_memCount++ % 6 == 0) TVPAddLog(ttstr(k2mem::rinci().c_str()));
+				if (_memCount++ % 6 == 0) { TVPAddLog(ttstr(k2mem::rinci().c_str())); TVPAddLog(ttstr(K2MotionMemInfo().c_str())); }
 			}
 			msg += buffer;
 			_fpsLabel->setString(msg);
