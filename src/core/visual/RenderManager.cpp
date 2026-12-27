@@ -1,3 +1,4 @@
+#include <thread>
 #include "RenderManager.h"
 #include "k2perf.h"   // [k2perf]
 #include "K2Resize.h"   // [k2-S50]
@@ -1011,6 +1012,14 @@ static tjs_int GetAdaptiveThreadNum(tjs_int pixelNum, float factor)
 		return 1;
 }
 
+// [k2-S64] Inti HP tidak sama cepat (big.LITTLE): 8 pita sama besar selesai secepat inti terlambat. Saat semua inti
+// dipakai (Draw Thread Auto/penuh), potong 4x lebih halus; thread pool membagikannya bergiliran.
+static tjs_int K2Chunks(tjs_int taskNum, tjs_int rows)
+{
+	static const tjs_int cores = std::max(1, std::min((int)std::thread::hardware_concurrency(), 8));
+	return (taskNum > 1 && taskNum >= cores) ? std::max(1, std::min<tjs_int>(taskNum * 4, rows)) : taskNum;
+}
+
 class tTVPRenderMethod_FillARGB : public tTVPRenderMethod_Software {
 
 	struct PartialFillParam {
@@ -1247,6 +1256,7 @@ public:
 		bool backwardCopy = (_tar == _src && rctar.top > rcsrc.top);
 
 		tjs_int taskNum = _src == _tar ? 1 : GetAdaptiveThreadNum(w * h, THREAD_FACTOR);   // [k2-S48]
+		taskNum = K2Chunks(taskNum, h);   // [k2-S64]
 		TVPExecThreadTask(taskNum, [=](int i){
 			tjs_int y0, y1;
 			y0 = h * i / taskNum;
@@ -1477,6 +1487,7 @@ public:
 
 		tjs_int taskNum = GetAdaptiveThreadNum(w * h, THREAD_FACTOR);
 		if (_src == _tar) taskNum = 1;   // [k2-S48]
+		taskNum = K2Chunks(taskNum, h);   // [k2-S64]
 		TVPExecThreadTask(taskNum, [this,_src,_tar,sx,sy,dx,dy,w,h,taskNum](int i){
 			tjs_int y0, y1;
 			y0 = h * i / taskNum;
