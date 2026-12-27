@@ -6,6 +6,7 @@
 #include <chrono>
 #include <cstdio>
 #include <string>
+#include <map>
 
 namespace k2perf {
 enum Cat { GAMBAR, SIMPANGAMBAR, PILED, SKRIPFILE, SIMPANDATA, CARIFILE, TULISLOG, EXCDUMP, TULISBERKAS, SKALA, GABUNG, WARP, UNGGAH, MESIN, AMVFRAME, MOTION, NCAT };
@@ -22,6 +23,14 @@ struct Scope {
 };
 // [k2-S66] jumlah piksel tujuan yang digabung sejak frame sebelumnya
 inline std::atomic<long long> &gabungPx() { static std::atomic<long long> v; return v; }
+// [k2-S67] SEMENTARA: permintaan gambar ulang layer yang luas (hanya thread utama)
+inline std::map<std::string, int> &upd() { static std::map<std::string, int> m; return m; }
+inline void noteUpdate(const std::string &layer, int x, int y, int w, int h, const char *via, bool visible) {
+	if((long long)w * h < 500000 || upd().size() > 64) return;
+	char t[96];
+	std::snprintf(t, sizeof t, " %dx%d@%d,%d %s v%d", w, h, x, y, via, visible ? 1 : 0);
+	upd()[layer + t]++;
+}
 // [k2-S46] rincian operasi gambar lambat (hanya thread utama), mis. "[skala 800x1200>600x900 23ms]"
 inline std::string &notes() { static std::string s; return s; }
 struct Draw {
@@ -70,6 +79,16 @@ inline bool frame(std::string &out, long long thresholdUs = 50000) {   // [k2-S4
 	}
 	const long long px = gabungPx().exchange(0);
 	if(slow) out += " gabungPx=" + std::to_string(px / 1000) + "k";
+	static int updFrames = 0;
+	if(++updFrames >= 100 && slow) {
+		updFrames = 0;
+		if(!upd().empty()) {
+			out += " upd{";
+			for(auto &u : upd()) out += "[" + u.first + " n=" + std::to_string(u.second) + "]";
+			out += "}";
+			upd().clear();
+		}
+	}
 	amvWindow(wus, wn, gap, nama);
 	if(slow) out += notes();
 	notes().clear();

@@ -5384,6 +5384,9 @@ void tTJSNI_BaseLayer::InternalUpdate(const tTVPRect &rect, bool tempupdate)
 	cr.right = Rect.get_width(); cr.bottom = Rect.get_height();
 	if(!TVPIntersectRect(&cr, cr, rect)) return;
 
+	k2perf::noteUpdate(Name.AsStdString(), cr.left, cr.top, cr.get_width(), cr.get_height(),
+		tempupdate ? "temp" : "isi", GetVisible());   // [k2-S67]
+
 	if(!tempupdate)
 	{
 		if(GetCacheEnabled())
@@ -5477,6 +5480,8 @@ void tTJSNI_BaseLayer::Update(bool tempupdate)
 void tTJSNI_BaseLayer::ParentUpdate()
 {
 	// called when layer moves
+	k2perf::noteUpdate(Name.AsStdString(), Rect.left, Rect.top, Rect.get_width(), Rect.get_height(),
+		"induk", GetVisible());   // [k2-S67]
 	if(Parent)
 	{
 		tTVPRect rect;
