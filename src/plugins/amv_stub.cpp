@@ -2,6 +2,7 @@
 //   open(storage) / play() / stop() / showNextImage(layer) -> nomor frame yang ditampilkan
 //   (jumlah frame bila sudah habis dan loop=false; -1 bila tidak ada berkas)
 //   frame, loop, numOfFrame, FPSRate, FPSScale, screenWidth, screenHeight
+#include "k2perf.h"   // [k2-S62]
 #include "ncbind/ncbind.hpp"
 #include "StorageIntf.h"
 #include "BinaryStream.h"
@@ -93,6 +94,7 @@ static tjs_error TJS_INTF_METHOD am_showNextImage(tTJSVariant *r, tjs_int n, tTJ
 	}
 	if (p[0]->Type() != tvtObject || !p[0]->AsObjectNoAddRef()) return TJS_E_INVALIDPARAM;
 	iTJSDispatch2 *layer = p[0]->AsObjectNoAddRef();
+	k2perf::Scope k2a_(k2perf::AMVFRAME);   // [k2-S62]
 	auto t0 = std::chrono::steady_clock::now();
 	const int shown = s->player.show((int)s->cur, (int)count, s->loop, [s](int i, std::vector<uint8_t> &out) { return s->read(i, out); });
 	if (shown < 0) {

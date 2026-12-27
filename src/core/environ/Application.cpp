@@ -766,6 +766,8 @@ void tTVPApplication::ShowException(const ttstr& e) {
 }
 void tTVPApplication::Run() {
 	{ std::string k2s; bool k2slow = k2perf::frame(k2s); ttstr k2p = k2perf::profTake(k2slow); if(k2slow) { TVPAddLog(ttstr(k2s.c_str())); if(!k2p.IsEmpty()) TVPAddLog(ttstr(TJS_W("[k2prof]")) + k2p); } } // [k2perf]
+	if(!k2perf::amvSummary().empty()) { TVPAddLog(ttstr(k2perf::amvSummary().c_str())); k2perf::amvSummary().clear(); }   // [k2-S62]
+	k2perf::Scope k2m_(k2perf::MESIN);
 	try {
 		if (TVPTerminated) {
 			TVPSystemUninit();

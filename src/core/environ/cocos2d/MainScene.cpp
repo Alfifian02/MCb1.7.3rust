@@ -1,4 +1,5 @@
 #include "MainScene.h"
+#include "k2perf.h"   // [k2-S62]
 #include "cocos2d.h"
 #include "cocos-ext.h"
 #include "tjsCommHead.h"
@@ -903,7 +904,8 @@ public:
 // 			tex = DrawTexture;
 // 		}
 		Texture2D *tex2d = DrawSprite->getTexture();
-		Texture2D *newtex = tex->GetAdapterTexture(tex2d);
+		Texture2D *newtex;
+		{ k2perf::Scope k2u_(k2perf::UNGGAH); newtex = tex->GetAdapterTexture(tex2d); }   // [k2-S62]
 		if (tex2d != newtex) {
 			DrawSprite->setTexture(newtex);
 			float sw, sh;
@@ -1793,7 +1795,9 @@ void TVPMainScene::doStartup(float dt, std::string path) {
 
 extern ttstr TVPGetErrorDialogTitle();
 void TVPOnError();
-tjs_uint TVPGetGraphicCacheTotalBytes();
+tjs_uint64 TVPGetGraphicCacheTotalBytes();
+tjs_uint64 TVPGetGraphicCacheLimit();
+#include "DebugIntf.h"
 void TVPMainScene::update(float delta) {
 	::Application->Run();
 //	if (_currentWindowLayer) _currentWindowLayer->UpdateOverlay();
@@ -1821,15 +1825,29 @@ void TVPMainScene::update(float delta) {
 		if (drawCount > prevDrawCount)
 			prevDrawCount = drawCount;
 
-		char buffer[30];
+		char buffer[128];
 		if (_accumDt > 0.1f) {
 			sprintf(buffer, "%.1f (%d draws)", 1 / dt, drawCount);
 			_fpsLabel->setString(buffer);
 //#ifdef _MSC_VER
 			std::string msg = buffer; msg += "\n";
-			//sprintf(buffer, "%.2f MB", TVPGetGraphicCacheTotalBytes() / (float)(1024 * 1024));
-			vmemsize >>= 10;
-			sprintf(buffer, "%d MB(%.2f MB) %d MB\n", TVPGetSelfUsedMemory(), (float)vmemsize / 1024.f, TVPGetSystemFreeMemory());
+			// [k2mem] tex = tekstur renderer, cache = isi cache gambar (bisa berbagi data)
+			const float MB = 1024.f * 1024.f;
+			int used = TVPGetSelfUsedMemory(), avail = TVPGetSystemFreeMemory();
+			float tex = vmemsize / MB;
+			float cache = TVPGetGraphicCacheTotalBytes() / MB;
+			float limit = TVPGetGraphicCacheLimit() / MB;
+			snprintf(buffer, sizeof(buffer), "%d MB | bebas %d MB\ntex %.0f | cache %.0f/%.0f MB\n",
+				used, avail, tex, cache, limit);
+			static float _memLogDt = 10.f;
+			_memLogDt += _accumDt;
+			if (_memLogDt >= 10.f) {
+				char line[160];
+				snprintf(line, sizeof(line), "[k2mem] proses=%dMB bebas=%dMB tex=%.1fMB cache=%.1f/%.1fMB",
+					used, avail, tex, cache, limit);
+				TVPAddLog(ttstr(line));
+				_memLogDt = 0;
+			}
 			msg += buffer;
 			_fpsLabel->setString(msg);
 //#endif
