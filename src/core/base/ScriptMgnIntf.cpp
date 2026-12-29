@@ -738,6 +738,27 @@ void TVPExecuteStorage(const ttstr &name, tTJSVariant *result, bool isexpression
 	TVPExecuteStorage(name, NULL, result, isexpression, modestr);
 }
 //---------------------------------------------------------------------------
+// [k2-S69] ParticleController (KAGEX, gfx_particle.tjs) membuat partikel sebanyak selisih waktu x laju.
+// Saat efek dimatikan/skip, KAGEX memajukan jamnya 100x; di HP biaya partikelnya melebihi waktu nyata
+// sehingga jeda terus membengkak. Partikel tunggakan itu langsung mati, jadi cukup hitung 1 detik terakhir.
+static void TVPK2LimitParticles(const ttstr &shortname)
+{
+	if(shortname.AsLowerCase() != TJS_W("gfx_particle.tjs")) return;
+	try {
+		TVPScriptEngine->ExecScript(ttstr(TJS_W(
+			"if (typeof global.ParticleController != 'undefined' && typeof global.ParticleController.k2OrigCreateCount == 'undefined') {"
+			" global.ParticleController.k2OrigCreateCount = global.ParticleController.getCreateCount;"
+			" global.ParticleController.getCreateCount = function(t) {"
+			"  if (t - this.lastGenTime > 1000) this.lastGenTime = t - 1000;"
+			"  return this.k2OrigCreateCount(t);"
+			" } incontextof null;"
+			" Debug.message('[k2] pembatas partikel dipasang');"
+			"}")));
+	} catch(...) {
+		TVPAddLog(TJS_W("[k2] pembatas partikel gagal dipasang"));
+	}
+}
+//---------------------------------------------------------------------------
 void TVPExecuteStorage(const ttstr &name, iTJSDispatch2 *context, tTJSVariant *result, bool isexpression,
 	const tjs_char * modestr)
 {
@@ -758,7 +779,7 @@ void TVPExecuteStorage(const ttstr &name, iTJSDispatch2 *context, tTJSVariant *r
 				throw;
 			}
 			delete stream;
-			if( isbytecode ) return;
+			if( isbytecode ) { TVPK2LimitParticles(shortname); return; }
 		}
 	}
 
@@ -786,6 +807,7 @@ void TVPExecuteStorage(const ttstr &name, iTJSDispatch2 *context, tTJSVariant *r
 		else
 			TVPScriptEngine->EvalExpression(buffer, result, context,
 				&shortname);
+		TVPK2LimitParticles(shortname);
 	}
 }
 //---------------------------------------------------------------------------
