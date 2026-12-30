@@ -156,6 +156,15 @@ void tTJSNI_VideoOverlay::Open(const ttstr &_name)
 
 	IStream *istream = NULL;
 	long size;
+	// [k2-S71] movie pengganti: <folder game>/k2movie/<nama tanpa ekstensi>.mp4 (hasil konversi H.264)
+	{
+		ttstr alt = TVPGetAppPath() + TJS_W("k2movie/") + TVPChopStorageExt(TVPExtractStorageName(name)) + TJS_W(".mp4");
+		if(TVPIsExistentStorageNoSearch(alt)) {
+			TVPAddLog(ttstr(TJS_W("[k2] movie pengganti: ")) + alt);
+			name = alt;
+		}
+	}
+
 	ttstr ext = TVPExtractStorageExt(name).c_str();
 	ext.ToLowerCase();
 

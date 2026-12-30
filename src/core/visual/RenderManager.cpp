@@ -2811,7 +2811,15 @@ public:
 #else
 			// [k2-S50] pengecilan area dibagi ke semua inti sendiri (OpenCV di sini hanya 2 thread)
 			bool k2area = cvFlags[StretchType] == cv::INTER_AREA && dw <= sw && dh <= sh;
-			{ k2perf::Draw k2d_(k2perf::SKALA, k2area ? "skala-k2" : "skala-cv", sw, sh, dw, dh); // [k2perf]
+			// [k2-S70] SEMENTARA: sidik sumber (contoh 64x64 piksel) + asal potongan, untuk tahu apakah
+			// dua penskalaan per frame identik. Hanya gambar besar.
+			char k2nm[64];
+			{ uint32_t h = 2166136261u;
+			  if((long long)sw * sh >= 1000000)
+				for(int y = 0; y < 64; ++y) { const uint32_t *row = (const uint32_t *)(sdata + (size_t)((long long)y * sh / 64) * spitch);
+					for(int x = 0; x < 64; ++x) h = (h ^ row[(long long)x * sw / 64]) * 16777619u; }
+			  std::snprintf(k2nm, sizeof k2nm, "%s#%08x@%d,%d", k2area ? "skala-k2" : "skala-cv", h, (int)rcsrc.left, (int)rcsrc.top); }
+			{ k2perf::Draw k2d_(k2perf::SKALA, k2nm, sw, sh, dw, dh); // [k2perf]
 			  if (!k2area || !k2resize::areaDown(sdata, spitch, sw, sh, ddata, dpitch, dw, dh, TVPGetThreadNum(),
 					[](int n, const std::function<void(int)> &f) { TVPExecThreadTask(n, f); })) {
 				cv::Size dsize(dw, dh);
